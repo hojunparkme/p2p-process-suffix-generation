@@ -1,5 +1,8 @@
-"""Unified evaluation: reproduces every results table in the paper from the
-saved per-instance prediction files in ``results/``.
+"""Unified evaluation for the archived per-instance predictions in ``results/``.
+
+The included archives reproduce the reported TPGLR, Tax LSTM, and SuTraN
+values. One LLM-only instance failed because of a transient API error, so the
+archived LLM-only DL value differs slightly from the completed thesis run.
 
 All four methods (SuTraN, Tax LSTM, LLM-only, TPGLR) are scored under a single,
 shared metric so the numbers are directly comparable and reproducible:
@@ -7,7 +10,7 @@ shared metric so the numbers are directly comparable and reproducible:
   * DL similarity : length-normalized Damerau-Levenshtein similarity in [0, 1],
                     counting insertions, deletions, substitutions and adjacent
                     transpositions. Identical to the dl_similarity() used by the
-                    baseline scripts and by claude_experiment_final2.py.
+                    baseline scripts and by run_generation.py.
   * F1            : multiset (bag-of-activities) overlap F1, order-independent.
   * Perfect match : fraction of QA instances whose predicted suffix equals the
                     ground-truth suffix exactly (sequence equality).

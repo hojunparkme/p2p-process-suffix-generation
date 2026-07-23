@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this repository, please cite the master's thesis."
+title: "TPGLR: Transition Probability-Guided LLM Reasoning"
+type: software
+authors:
+  - family-names: Park
+    given-names: Ho Jun
+year: 2026
+license: MIT
+repository-code: "https://github.com/hojunparkme/p2p-process-suffix-generation"
+preferred-citation:
+  type: thesis
+  title: "Transition Probability-Guided LLM Reasoning for Zero-Shot Process Suffix Generation"
+  authors:
+    - family-names: Park
+      given-names: Ho Jun
+  institution:
+    name: Soongsil University
+  year: 2026

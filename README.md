@@ -1,8 +1,8 @@
-# Zero-Shot Process Suffix Generation via Transition Probability-Guided LLM Reasoning
+# TPGLR: Transition Probability-Guided LLM Reasoning
 
-Predict the remaining activity sequence of a running business process — with no training, no annotation, and a natural-language description of what is actually going on in the case.
+**Zero-shot process suffix generation using business-context queries and community-specific transition probabilities.**
 
-**Ho Jun Park** | Industrial and Information Systems Engineering, Soongsil University
+**Ho Jun Park** · Industrial and Information Systems Engineering, Soongsil University
 
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
@@ -10,166 +10,185 @@ Predict the remaining activity sequence of a running business process — with n
 
 ---
 
-[![Framework Architecture](assets/framework.svg)](assets/framework.svg)
-
----
+![TPGLR framework](assets/framework.png)
 
 ## Overview
 
-Supervised approaches to predictive process monitoring are structurally limited to the prefix sequence — they predict the most statistically likely continuation from historical patterns, with no mechanism to account for the actual business context of a running case. Two cases with identical prefix sequences may require entirely different resolution paths depending on the underlying business problem, yet a supervised model receiving identical inputs produces identical predictions.
+Predictive process monitoring commonly generates the remaining activity sequence from an observed prefix. Prefix-only models, however, cannot distinguish cases that share the same recorded history but differ in the underlying business situation.
 
-**Key insight:** Process participants already possess contextual knowledge about their current situation. Our framework captures this knowledge through a natural language query and combines it with transition probability-based candidate filtering to guide an LLM in generating the complete activity suffix — without any model training or expert annotation.
+TPGLR addresses this limitation by combining two information sources:
 
-Evaluated on the BPI Challenge 2019 dataset (251,734 cases, 42 activities), our method outperforms supervised baselines including Tax LSTM and SuTraN across all six event categories on both Damerau-Levenshtein similarity and F1.
+1. a **natural-language query** describing the current business issue, and
+2. a **community-specific candidate list** derived from historical transition probabilities.
 
----
+At each generation step, an LLM selects one next activity from the filtered candidates and repeats the process until `<END>` is selected. The suffix-generation component requires **no task-specific model training or fine-tuning** and no per-process narrative template.
 
-## Results
+## Pipeline
+
+### Offline preparation used in the study
+
+- Represent process cases as direction-aware graph embeddings
+- Group behaviorally similar cases with Leiden community detection
+- Compute community-specific transition probabilities
+- For a new case, combine prefix-based fitness scores with the business-context query to select a community
+
+### Iterative inference
+
+- Retrieve plausible next activities from the selected community
+- Build a prompt using the query, prefix, generated suffix, and candidate list
+- Ask the LLM to select one next activity
+- Append the activity and repeat until `<END>` or the maximum step count
+
+> **Repository scope:** To keep this portfolio repository lightweight, the released inference script uses the community assignments and transition tables precomputed during the study. It focuses on the candidate-guided generation logic, the controlled LLM-only ablation, archived predictions, and evaluation.
+
+## Key results
+
+### Overall performance
+
+Thesis-reported results on 180 exception-handling instances from the BPI Challenge 2019 Purchase-to-Pay process:
 
 | Method | F1 score | DL similarity |
-| --- | --- | --- |
-| SuTraN (2024) | 0.529 | 0.403 |
-| Tax LSTM (2017) | 0.634 | 0.507 |
-| LLM-only (ablation) | 0.786 | 0.663 |
-| **TPGLR (ours)** | **0.839** | **0.726** |
+| --- | ---: | ---: |
+| SuTraN | 0.529 | 0.403 |
+| Tax LSTM | 0.634 | 0.507 |
+| LLM-only | 0.786 | 0.663 |
+| **TPGLR** | **0.839** | **0.726** |
 
-The LLM-only ablation removes transition probability filtering while keeping the contextual query, isolating how much of the gain comes from candidate filtering rather than from the LLM alone.
+TPGLR improves over LLM-only by **5.3 percentage points in F1** and **6.3 points in Damerau-Levenshtein similarity**, isolating the contribution of transition-probability candidate filtering beyond the business-context query.
 
-| Event category | SuTraN | Tax LSTM | LLM-only | TPGLR |
-| --- | --- | --- | --- | --- |
-| Cancel invoice receipt | 0.528 / 0.391 | 0.669 / 0.606 | 0.717 / 0.553 | **0.762 / 0.628** |
-| Change delivery indicator | 0.461 / 0.368 | 0.553 / 0.461 | 0.661 / 0.530 | **0.761 / 0.604** |
-| Change price | 0.604 / 0.425 | 0.699 / 0.551 | 0.752 / 0.637 | **0.838 / 0.739** |
-| Change quantity | 0.497 / 0.384 | 0.617 / 0.484 | 0.776 / 0.638 | **0.802 / 0.676** |
-| Remove payment block | 0.541 / 0.421 | 0.696 / 0.590 | 0.906 / 0.817 | **0.948 / 0.873** |
-| Vendor creates debit memo | 0.598 / 0.465 | 0.545 / 0.330 | 0.837 / 0.733 | **0.914 / 0.832** |
-
-*(F1 / DL similarity)*
-
-### Strict match
-
-Aggregate similarity is a lenient view: a suffix can score well while still being wrong. Counting only exact hits:
+### Exact sequence quality
 
 | Method | Perfect match | Perfect recall |
-| --- | --- | --- |
-| SuTraN (2024) | 11 / 180 (6.1%) | 35 / 180 (19.4%) |
-| Tax LSTM (2017) | 30 / 180 (16.7%) | 52 / 180 (28.9%) |
-| LLM-only (ablation) | 52 / 180 (28.9%) | 113 / 180 (62.8%) |
-| **TPGLR (ours)** | **75 / 180 (41.7%)** | **118 / 180 (65.6%)** |
+| --- | ---: | ---: |
+| SuTraN | 11 / 180 (6.1%) | 35 / 180 (19.4%) |
+| Tax LSTM | 30 / 180 (16.7%) | 52 / 180 (28.9%) |
+| LLM-only | 52 / 180 (28.9%) | 113 / 180 (62.8%) |
+| **TPGLR** | **75 / 180 (41.7%)** | **118 / 180 (65.6%)** |
 
-Perfect match requires the generated suffix to equal the ground truth exactly; perfect recall requires every ground-truth activity to appear. The gap between the two columns is informative — for 32 of the 43 imperfect-match cases, TPGLR produced the correct activities in the correct order but appended extra closing activities, so termination is the dominant remaining error mode rather than misordering.
+The largest remaining error source is over-generation near process termination: many non-exact predictions contain the correct activities in the correct order but append unnecessary closing activities.
 
-Evaluation uses the same 180 QA cases sampled proportionally from the six exception categories (seed 42). DL similarity is Damerau-Levenshtein, which counts transpositions as single edits — appropriate here, since swapping two adjacent activities is a far smaller process error than deleting one.
+## My contributions
 
----
+- Designed the TPGLR framework combining business-context queries with transition-probability guidance
+- Integrated process case communities with iterative candidate filtering
+- Designed the prompts for context-aware next-activity reasoning and termination checks
+- Constructed and reviewed the 180-instance exception-handling evaluation set
+- Implemented TPGLR, the LLM-only ablation, evaluation metrics, and baseline experiments
+- Analyzed overall, category-level, exact-match, and termination-error results
 
-## Setup
+## Quick start
 
-1. Clone the repository
-
-   ```bash
-   git clone https://github.com/hojunparkme/p2p-process-suffix-generation.git
-   cd p2p-process-suffix-generation
-   ```
-
-2. Install dependencies
-
-   ```bash
-   pip install anthropic python-dotenv numpy
-   ```
-
-3. Create a `.env` file
-
-   ```bash
-   ANTHROPIC_API_KEY=your_api_key_here
-   ```
-
-4. Download [BPI Challenge 2019](https://doi.org/10.4121/uuid:d06aff4b-79f0-45e6-8ec8-e19730c248f1) and place `BPI_Challenge_2019.xes` in `data/`
-
----
-
-## Usage
-
-Run our framework:
+### 1. Install the core dependencies
 
 ```bash
-cd src/experiment && python claude_experiment_final2.py
+pip install -r requirements.txt
 ```
 
-Writes per-case predictions to `results/`. Each record holds the prefix, the contextual query, the filtered candidate set, the generated suffix, and the ground-truth suffix.
+### 2. Recompute metrics from the archived predictions
 
-Score any result file:
+No API key or original XES file is required for this step.
 
 ```bash
-python src/compute_metrics.py results/<result_file>.json
+python src/evaluate/compute_metrics.py
 ```
 
-Prints DL similarity and F1 overall and per event category — the numbers in the tables above.
+This prints overall F1 and DL similarity, category-level results, perfect match, and perfect recall for all four methods. To regenerate the human-readable prediction table, run `python src/evaluate/export_archived_results.py`.
 
-Run the Tax LSTM baseline:
+### 3. Run a small TPGLR demonstration
+
+Copy the environment template and add an Anthropic API key:
 
 ```bash
-cd src/baselines && python tax_lstm_torch.py
+cp .env.example .env
 ```
 
-SuTraN evaluation (requires the [official repository](https://github.com/BrechtWts/SuffixTransformerNetwork)):
+Then run a few released evaluation instances:
 
 ```bash
-cd src/baselines && python sutran_qa_eval.py
+python src/experiment/run_generation.py --method tpglr --limit 3
 ```
 
----
+Run the controlled LLM-only ablation with the same query, prefix, prompt, parsing, and stopping logic:
 
-## Repository layout
-
-```
-src/experiment/     our framework
-src/baselines/      Tax LSTM (reimplemented in PyTorch) and SuTraN evaluation
-src/compute_metrics.py   scoring — reproduces every number in the tables
-data/               BPI Challenge 2019 event log (download separately)
-models/             trained baseline checkpoints
-results/            per-case predictions
-assets/             figures
+```bash
+python src/experiment/run_generation.py --method llm-only --limit 3
 ```
 
----
+New runs are saved as `results/tpglr_rerun.pkl` or `results/llm-only_rerun.pkl`. Each record includes the generated suffix and a step-by-step candidate trace.
 
-## Notes on reproduction
+## Data and artifacts
 
-- Baseline results are re-run, not copied from the original papers. Tax LSTM was reimplemented in PyTorch from the Python 2 original; SuTraN was run through its official repository.
-- QA evaluation uses dummy timestamps at one-hour intervals, a consequence of case-ID mapping limits in the QA subset. Timing is not used by any method under comparison.
-- LLM outputs vary slightly between runs, so re-running the framework will not reproduce the tables to the third decimal. One transient API failure during the original run leaves the reproducible LLM-only "Vendor creates debit memo" DL at 0.717 against the 0.733 reported above.
-- DL similarity is computed with Damerau-Levenshtein throughout. Scoring the same predictions with plain Levenshtein lowers DL for the LLM-based methods by roughly 0.01–0.04 and leaves F1 unchanged, since transpositions then cost two edits instead of one.
+The repository includes:
 
----
+- `data/qa_dataset_final.pkl`: 180 evaluation instances with prefix, query, target suffix, and precomputed community assignment
+- `data/transitions/`: six community-specific transition-probability tables
+- `results/`: archived per-instance predictions for TPGLR, LLM-only, Tax LSTM, and SuTraN
+- `results/archived_predictions.csv`: human-readable export of all 720 method-instance predictions
+- `models/`: the archived Tax LSTM checkpoint and metadata
+
+The original BPI Challenge 2019 XES file is not included. It is only required to retrain the supervised baseline:
+
+```text
+data/BPI_Challenge_2019.xes
+```
+
+See [DATA_LICENSE.md](DATA_LICENSE.md) for dataset attribution and derivative-artifact notes.
+
+## Optional baseline reruns
+
+### Tax LSTM
+
+Install the additional dependencies and download the BPI Challenge 2019 XES file:
+
+```bash
+pip install -r requirements-baselines.txt
+python src/baselines/tax_lstm_torch.py \
+  --xes data/BPI_Challenge_2019.xes \
+  --qa data/qa_dataset_final.pkl \
+  --output outputs/tax_lstm
+```
+
+### SuTraN
+
+SuTraN requires its official repository and trained artifacts. Set `SUTRAN_DIR` to the cloned repository before running:
+
+```bash
+export SUTRAN_DIR=/path/to/SuffixTransformerNetwork
+python src/baselines/sutran_qa_eval.py
+```
+
+These scripts are included as experiment references; the archived baseline predictions in `results/` are sufficient to inspect and recompute the reported comparison.
+
+## Repository structure
+
+```text
+assets/                 framework figure
+data/                   evaluation instances and transition tables
+models/                 archived Tax LSTM checkpoint and metadata
+results/                archived predictions and rerun outputs
+src/experiment/         TPGLR and LLM-only generation
+src/evaluate/           shared evaluation metrics
+src/baselines/          Tax LSTM and SuTraN experiment scripts
+```
+
+## Reproduction notes
+
+- The released generation demo uses the community assignments precomputed during the study. The thesis method selected communities using prefix-based fitness and the business-context query.
+- LLM outputs can vary across API versions even with temperature set to zero.
+- The archived LLM-only run contains one transient API failure. Therefore, recomputing metrics from the included archive yields DL similarity `0.661`, whereas the completed run reported in the thesis yielded `0.663`.
+- All methods are evaluated with the same multiset F1 and length-normalized Damerau-Levenshtein similarity implementation.
 
 ## Citation
 
 ```bibtex
 @mastersthesis{park2026tpglr,
-  title={Transition Probability-Guided LLM Reasoning for Zero-Shot Process Suffix Generation},
-  author={Park, Ho Jun},
-  school={Soongsil University},
-  year={2026}
+  title  = {Transition Probability-Guided LLM Reasoning for Zero-Shot Process Suffix Generation},
+  author = {Park, Ho Jun},
+  school = {Soongsil University},
+  year   = {2026}
 }
 ```
 
----
-
 ## License
 
-MIT — see [LICENSE](LICENSE). The BPI Challenge 2019 event log is distributed by 4TU.ResearchData under its own terms and is not redistributed here.
-
----
-
-## Related Work
-
-* Tax et al. (2017) — Predictive Business Process Monitoring with LSTM Neural Networks, CAiSE
-* Wuyts et al. (2024) — SuTraN: Encoder-Decoder Transformer for Suffix Prediction, ICPM
-* Bukhsh et al. (2021) — ProcessTransformer: Predictive Business Process Monitoring with Transformer
-* Rama-Maneiro et al. (2021) — Deep Learning for Predictive Business Process Monitoring: Review and Benchmark, IEEE TSC
-* Pasquadibisceglie et al. (2024) — LUPIN: LLM Approach for Activity Suffix Prediction, ICPM
-* Oved et al. (2025) — SNAP: Semantic Stories for Next Activity Prediction, AAAI
-* Casciani et al. (2026) — Enhancing Next Activity Prediction with RAG, Information Systems
-* Park et al. (in press) — Structure-Preserving Process Case Embeddings via Directed Graph Convolutional Networks, ICICIC 2025
-* van Dongen (2019) — BPI Challenge 2019 Dataset, 4TU
+The source code is released under the [MIT License](LICENSE). Dataset-derived artifacts retain the attribution requirements of the BPI Challenge 2019 dataset; see [DATA_LICENSE.md](DATA_LICENSE.md).

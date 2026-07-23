@@ -34,6 +34,7 @@ Outputs:
 import argparse
 import os
 import pickle
+from pathlib import Path
 import xml.etree.ElementTree as ET
 from collections import Counter
 from datetime import datetime, timedelta
@@ -50,9 +51,10 @@ from torch.utils.data import DataLoader, Dataset
 # Configuration
 # ============================================================
 
-XES_PATH   = "/workspace/hojun/BPI_Challenge_2019.xes"
-QA_PATH    = "/workspace/hojun/qa_dataset_final.pkl"
-OUTPUT_DIR = "/workspace/hojun/tax_lstm_output"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+XES_PATH   = str(REPO_ROOT / "data" / "BPI_Challenge_2019.xes")
+QA_PATH    = str(REPO_ROOT / "data" / "qa_dataset_final.pkl")
+OUTPUT_DIR = str(REPO_ROOT / "outputs" / "tax_lstm")
 EOS        = '!'  # End-of-sequence token appended to every training case
 
 # Human-initiated P2P activity vocabulary (25 labels). SRM/system-initiated

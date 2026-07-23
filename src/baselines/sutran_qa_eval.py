@@ -38,6 +38,7 @@ Required external dependency:
 import os
 import pickle
 import sys
+from pathlib import Path
 from collections import Counter
 from datetime import datetime, timedelta
 
@@ -49,7 +50,13 @@ import torch
 # Configuration
 # ============================================================
 
-SUTRAN_DIR  = "/workspace/hojun/SuffixTransformerNetwork"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SUTRAN_DIR = os.getenv("SUTRAN_DIR", str(REPO_ROOT.parent / "SuffixTransformerNetwork"))
+if not Path(SUTRAN_DIR).exists():
+    raise RuntimeError(
+        "SuTraN repository not found. Set SUTRAN_DIR to the cloned "
+        "SuffixTransformerNetwork repository before running this script."
+    )
 sys.path.insert(0, SUTRAN_DIR)
 
 from SuTraN.SuTraN import SuTraN  # noqa: E402  (import after sys.path edit)
@@ -58,8 +65,8 @@ from SuTraN.inference_procedure import inference_loop  # noqa: E402
 LOG_NAME   = "BPIC_19"
 LOG_DIR    = os.path.join(SUTRAN_DIR, LOG_NAME)
 MODEL_PATH = os.path.join(LOG_DIR, "SUTRAN_DA_results", "model_epoch_68.pt")
-QA_PATH    = "/workspace/hojun/qa_dataset_final.pkl"
-OUT_PATH   = os.path.join(LOG_DIR, "sutran_qa_results.pkl")
+QA_PATH    = str(REPO_ROOT / "data" / "qa_dataset_final.pkl")
+OUT_PATH   = str(REPO_ROOT / "results" / "sutran_rerun.pkl")
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"디바이스: {device}")
