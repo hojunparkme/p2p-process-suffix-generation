@@ -1,22 +1,23 @@
-"""Run TPGLR or its LLM-only ablation on the released evaluation instances.
+"""Run TPGLR or the controlled LLM-only ablation.
 
-This portfolio-oriented script focuses on the inference stage of the thesis.
-It reuses the community assignments and community-specific transition tables
-precomputed during the study.
+This release focuses on the iterative inference stage described in the thesis. It
+reuses the community identifiers and community-specific transition probabilities
+computed during the study. The upstream case-embedding, Leiden community
+construction, and query-aware community-assignment code are not included.
 
 Examples
 --------
-Run TPGLR on three instances::
+Inspect the first-step TPGLR candidates without an API call::
+
+    python src/experiment/run_generation.py --method tpglr --limit 3 --inspect-candidates
+
+Run TPGLR on three released instances::
 
     python src/experiment/run_generation.py --method tpglr --limit 3
 
 Run the controlled LLM-only ablation::
 
     python src/experiment/run_generation.py --method llm-only --limit 3
-
-The LLM-only mode keeps the same query, prefix, system prompt, parsing logic,
-and stopping rule, but exposes the full 25-activity evaluation vocabulary
-instead of a transition-probability shortlist.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ import pickle
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Sequence
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -35,6 +36,9 @@ DEFAULT_QA_PATH = REPO_ROOT / "data" / "qa_dataset_final.pkl"
 DEFAULT_TRANSITION_DIR = REPO_ROOT / "data" / "transitions"
 DEFAULT_RESULTS_DIR = REPO_ROOT / "results"
 DEFAULT_CHECKPOINT_DIR = DEFAULT_RESULTS_DIR / "checkpoints"
+DEFAULT_MODEL = "claude-sonnet-4-6"
+DEFAULT_END_PROBABILITY = 0.01
+NUM_COMMUNITIES = 6
 
 SYSTEM_PROMPT = """You are an expert in SAP Purchase-to-Pay (P2P) procurement processes.
 
@@ -63,32 +67,52 @@ At each step, ask yourself:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run TPGLR or the controlled LLM-only ablation."
+        description="Run TPGLR or its controlled LLM-only ablation."
     )
     parser.add_argument("--method", choices=("tpglr", "llm-only"), default="tpglr")
     parser.add_argument("--qa", type=Path, default=DEFAULT_QA_PATH)
     parser.add_argument("--transitions-dir", type=Path, default=DEFAULT_TRANSITION_DIR)
     parser.add_argument("--output", type=Path, default=None)
     parser.add_argument("--checkpoint", type=Path, default=None)
-    parser.add_argument("--model", default=os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-6"))
+    parser.add_argument("--model", default=None, help=f"Anthropic model ID (default: {DEFAULT_MODEL}).")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--top-k", type=int, default=10)
+    parser.add_argument("--max-steps", type=int, default=None)
     parser.add_argument("--limit", type=int, default=None, help="Run only the first N instances.")
-    parser.add_argument("--no-resume", action="store_true", help="Ignore an existing checkpoint.")
+    parser.add_argument(
+        "--no-resume",
+        action="store_true",
+        help="Ignore an existing checkpoint and start a fresh run.",
+    )
+    parser.add_argument(
+        "--inspect-candidates",
+        action="store_true",
+        help="Print first-step candidate lists without calling the API.",
+    )
     return parser.parse_args()
 
 
 def load_qa(path: Path) -> list[dict]:
+    if not path.is_file():
+        raise FileNotFoundError(f"Evaluation data not found: {path}")
     with path.open("rb") as file:
         payload = pickle.load(file)
     records = payload.get("qa_dataset", payload) if isinstance(payload, dict) else payload
     if isinstance(records, dict):
         records = list(records.values())
-    return list(records)
+    records = list(records)
+    required = {"qa_id", "event_name", "community_id", "given", "answer", "query"}
+    for index, record in enumerate(records):
+        missing = required.difference(record)
+        if missing:
+            raise KeyError(f"Record {index} is missing required fields: {sorted(missing)}")
+        if not record["given"]:
+            raise ValueError(f"Record {record['qa_id']} has an empty prefix.")
+    return records
 
 
 def build_activity_universe(records: Sequence[dict]) -> list[str]:
-    """Return the 25 human-initiated activities present in the evaluation data."""
+    """Return the 25 human-initiated activities used as the decision space."""
     activities: set[str] = set()
     for record in records:
         activities.update(record["given"])
@@ -96,23 +120,33 @@ def build_activity_universe(records: Sequence[dict]) -> list[str]:
     return sorted(activities)
 
 
-def load_transition_tables(directory: Path, count: int = 6) -> dict[int, dict]:
+def load_transition_tables(directory: Path) -> dict[int, dict]:
     tables: dict[int, dict] = {}
-    for community_id in range(count):
+    for community_id in range(NUM_COMMUNITIES):
         path = directory / f"comm{community_id}_probabilities_final.pkl"
+        if not path.is_file():
+            raise FileNotFoundError(f"Transition table not found: {path}")
         with path.open("rb") as file:
             payload = pickle.load(file)
+        if "P_b_given_a_c" not in payload:
+            raise KeyError(f"Missing P_b_given_a_c in {path}")
         tables[community_id] = payload["P_b_given_a_c"]
     return tables
 
 
 def group_transitions(
     probability_table: dict,
-    valid_activities: set[str],
+    decision_activities: set[str],
 ) -> dict[str, list[tuple[str, float]]]:
+    """Group P(b|a,c) by source while surfacing only the 25 decision activities.
+
+    Transition probabilities were estimated from the full 42-activity log. At
+    inference, candidate targets are restricted to the 25 human-initiated P2P
+    activities used in the experiment, as described in the thesis.
+    """
     grouped: defaultdict[str, list[tuple[str, float]]] = defaultdict(list)
     for (source, target), probability in probability_table.items():
-        if target not in valid_activities and target != "<END>":
+        if target not in decision_activities and target != "<END>":
             continue
         grouped[source].append((target, float(probability)))
     for source in grouped:
@@ -142,23 +176,23 @@ def parse_final_event(text: str, candidates: Sequence[str]) -> str | None:
 
 
 class ClaudeSelector:
-    def __init__(self, model: str, temperature: float) -> None:
+    def __init__(self, model: str | None, temperature: float) -> None:
         try:
             from anthropic import Anthropic
             from dotenv import load_dotenv
         except ImportError as error:
             raise RuntimeError(
-                "Missing core dependencies. Run: pip install -r requirements.txt"
+                "Missing API dependencies. Run: pip install -r requirements.txt"
             ) from error
 
         load_dotenv(REPO_ROOT / ".env")
         api_key = os.getenv("ANTHROPIC_API_KEY")
         if not api_key:
             raise RuntimeError(
-                "ANTHROPIC_API_KEY is not set. Copy .env.example to .env and add your key."
+                "ANTHROPIC_API_KEY is not set. Copy env.example to .env and add your key."
             )
         self.client = Anthropic(api_key=api_key)
-        self.model = model
+        self.model = model or os.getenv("ANTHROPIC_MODEL", DEFAULT_MODEL)
         self.temperature = temperature
         self.input_tokens = 0
         self.output_tokens = 0
@@ -173,7 +207,10 @@ class ClaudeSelector:
         )
         self.input_tokens += message.usage.input_tokens
         self.output_tokens += message.usage.output_tokens
-        return message.content[0].text.strip()
+        text_blocks = [block.text for block in message.content if hasattr(block, "text")]
+        if not text_blocks:
+            raise RuntimeError("The API response did not contain a text block.")
+        return "\n".join(text_blocks).strip()
 
 
 def build_prompt(
@@ -213,23 +250,29 @@ def build_prompt(
     )
 
 
+def filter_seen_candidates(
+    candidates: Sequence[tuple[str, float]], generated: Sequence[str]
+) -> list[tuple[str, float]]:
+    seen = set(generated)
+    return [
+        (name, probability)
+        for name, probability in candidates
+        if name == "<END>" or name not in seen
+    ]
+
+
 def select_next_event(
     selector: ClaudeSelector,
     query: str,
     given: Sequence[str],
     generated: Sequence[str],
     candidates: list[tuple[str, float]],
-) -> tuple[str, str, str]:
-    seen = set(generated)
-    filtered = [
-        (name, probability)
-        for name, probability in candidates
-        if name == "<END>" or name not in seen
-    ]
-    if not filtered:
-        return "<END>", "no_candidates", ""
+) -> tuple[str, str, str, list[tuple[str, float]]]:
+    presented = filter_seen_candidates(candidates, generated)
+    if not presented:
+        return "<END>", "no_candidates", "", []
 
-    candidate_names = [name for name, _ in filtered]
+    candidate_names = [name for name, _ in presented]
     prompt = build_prompt(query, given, generated, candidate_names)
     raw = selector.call(prompt, max_tokens=200)
     selected = parse_final_event(raw, candidate_names)
@@ -254,10 +297,10 @@ def select_next_event(
         raw = repaired
 
     if selected not in candidate_names:
-        selected = filtered[0][0]
+        selected = presented[0][0]
         status = "fallback"
 
-    return selected, status, raw
+    return selected, status, raw, presented
 
 
 def candidate_list_for_step(
@@ -270,11 +313,14 @@ def candidate_list_for_step(
     if method == "llm-only":
         return [(activity, 1.0) for activity in activity_universe] + [("<END>", 1.0)]
 
-    transitions = list(grouped_transitions.get(current, []))
-    transitions = [(name, prob) for name, prob in transitions if prob > 0.0]
+    transitions = [
+        (name, probability)
+        for name, probability in grouped_transitions.get(current, [])
+        if probability > 0.0
+    ]
     candidates = transitions[:top_k]
     if not any(name == "<END>" for name, _ in candidates):
-        candidates.append(("<END>", 0.01))
+        candidates.append(("<END>", DEFAULT_END_PROBABILITY))
     return candidates
 
 
@@ -295,7 +341,7 @@ def generate_suffix(
         candidates = candidate_list_for_step(
             method, current, grouped_transitions, activity_universe, top_k
         )
-        selected, status, raw = select_next_event(
+        selected, status, raw, presented = select_next_event(
             selector,
             record["query"],
             record["given"],
@@ -308,7 +354,7 @@ def generate_suffix(
                 "current_activity": current,
                 "candidates": [
                     {"activity": name, "probability": probability}
-                    for name, probability in candidates
+                    for name, probability in presented
                 ],
                 "selected_activity": selected,
                 "parse_status": status,
@@ -325,6 +371,7 @@ def generate_suffix(
 
 
 def damerau_levenshtein_distance(left: Sequence[str], right: Sequence[str]) -> int:
+    """Optimal-string-alignment distance with adjacent transpositions."""
     rows, columns = len(left), len(right)
     matrix = [[0] * (columns + 1) for _ in range(rows + 1)]
     for row in range(rows + 1):
@@ -378,37 +425,116 @@ def save_pickle(path: Path, payload: object) -> None:
         pickle.dump(payload, file)
 
 
-def load_checkpoint(path: Path, resume: bool) -> list[dict]:
-    if resume and path.exists():
-        with path.open("rb") as file:
-            return pickle.load(file)
-    return []
+def run_configuration(
+    args: argparse.Namespace,
+    model: str,
+    max_steps: int,
+    records: Sequence[dict],
+) -> dict:
+    return {
+        "method": args.method,
+        "model": model,
+        "temperature": args.temperature,
+        "top_k": args.top_k,
+        "max_steps": max_steps,
+        "qa_path": str(args.qa.resolve()),
+        "transition_dir": str(args.transitions_dir.resolve()),
+        "selected_qa_ids": [record["qa_id"] for record in records],
+    }
+
+
+def load_checkpoint(path: Path, expected_config: dict, resume: bool) -> list[dict]:
+    if not resume or not path.exists():
+        return []
+    with path.open("rb") as file:
+        payload = pickle.load(file)
+    if not isinstance(payload, dict) or "results" not in payload or "config" not in payload:
+        raise RuntimeError(
+            f"Unsupported checkpoint format: {path}. Use --no-resume to start fresh."
+        )
+    if payload["config"] != expected_config:
+        raise RuntimeError(
+            "Checkpoint configuration does not match this run. "
+            "Use a different --checkpoint path or pass --no-resume."
+        )
+    return list(payload["results"])
+
+
+def inspect_candidates(
+    records: Sequence[dict],
+    method: str,
+    transition_tables: dict[int, dict],
+    activity_universe: Sequence[str],
+    top_k: int,
+) -> None:
+    decision_set = set(activity_universe)
+    for record in records:
+        community_id = int(record["community_id"])
+        grouped = (
+            group_transitions(transition_tables[community_id], decision_set)
+            if method == "tpglr"
+            else {}
+        )
+        current = record["given"][-1]
+        candidates = candidate_list_for_step(
+            method, current, grouped, activity_universe, top_k
+        )
+        print(
+            f"QA {record['qa_id']} | {record['event_name']} | "
+            f"community {community_id} | current={current}"
+        )
+        for rank, (activity, probability) in enumerate(candidates, start=1):
+            print(f"  {rank:2d}. {activity} ({probability:.6f})")
 
 
 def main() -> None:
     args = parse_args()
     if args.top_k < 1:
         raise ValueError("--top-k must be at least 1")
+    if args.limit is not None and args.limit < 1:
+        raise ValueError("--limit must be at least 1")
+    if args.max_steps is not None and args.max_steps < 1:
+        raise ValueError("--max-steps must be at least 1")
 
+    all_records = load_qa(args.qa)
+    all_records.sort(key=lambda record: (record["event_name"], int(record["qa_id"])))
+    activity_universe = build_activity_universe(all_records)
+    if len(activity_universe) != 25:
+        raise RuntimeError(
+            f"Expected the 25-activity decision space, found {len(activity_universe)}."
+        )
+    invalid_communities = sorted(
+        {int(record["community_id"]) for record in all_records}.difference(range(NUM_COMMUNITIES))
+    )
+    if invalid_communities:
+        raise RuntimeError(f"Unexpected community IDs: {invalid_communities}")
+
+    records = all_records[: args.limit] if args.limit is not None else all_records
+    max_steps = args.max_steps or (max(len(record["answer"]) for record in all_records) + 2)
+    transition_tables = (
+        load_transition_tables(args.transitions_dir) if args.method == "tpglr" else {}
+    )
+
+    if args.inspect_candidates:
+        inspect_candidates(
+            records, args.method, transition_tables, activity_universe, args.top_k
+        )
+        return
+
+    selector = ClaudeSelector(args.model, args.temperature)
+    model = selector.model
     output_path = args.output or (DEFAULT_RESULTS_DIR / f"{args.method}_rerun.pkl")
     checkpoint_path = args.checkpoint or (
         DEFAULT_CHECKPOINT_DIR / f"{args.method}_checkpoint.pkl"
     )
-
-    all_records = load_qa(args.qa)
-    activity_universe = build_activity_universe(all_records)
-    if len(activity_universe) != 25:
-        raise RuntimeError(
-            f"Expected 25 evaluation activities, found {len(activity_universe)}."
-        )
-    records = all_records[: args.limit] if args.limit is not None else all_records
-
-    transition_tables = load_transition_tables(args.transitions_dir)
-    max_steps = max(len(record["answer"]) for record in records) + 2
-    selector = ClaudeSelector(args.model, args.temperature)
-
-    results = load_checkpoint(checkpoint_path, resume=not args.no_resume)
-    completed = {result["qa_id"] for result in results if "qa_id" in result}
+    config = run_configuration(args, model, max_steps, records)
+    results = load_checkpoint(checkpoint_path, config, resume=not args.no_resume)
+    completed = {
+        result["qa_id"]
+        for result in results
+        if "qa_id" in result and "generated" in result
+    }
+    decision_set = set(activity_universe)
 
     for index, record in enumerate(records, start=1):
         if record["qa_id"] in completed:
@@ -416,8 +542,10 @@ def main() -> None:
             continue
 
         community_id = int(record["community_id"])
-        grouped = group_transitions(
-            transition_tables[community_id], set(activity_universe)
+        grouped = (
+            group_transitions(transition_tables[community_id], decision_set)
+            if args.method == "tpglr"
+            else {}
         )
         print(
             f"[{index}/{len(records)}] QA {record['qa_id']} | "
@@ -452,26 +580,29 @@ def main() -> None:
                 f"  generated: {' -> '.join(generated) if generated else '(empty)'} | "
                 f"F1={scores['f1']:.3f}, DL={scores['similarity']:.3f}"
             )
-        except Exception as error:  # preserve the run and continue to the next case
+        except Exception as error:  # keep completed cases and continue the run
             result = {
                 "qa_id": record["qa_id"],
                 "event": record["event_name"],
+                "community": community_id,
+                "community_source": "precomputed study assignment",
                 "method": args.method,
-                "error": str(error),
+                "query": record["query"],
+                "given": record["given"],
+                "answer": record["answer"],
+                "error": f"{type(error).__name__}: {error}",
             }
-            print(f"  error: {error}")
+            print(f"  error: {result['error']}")
 
+        results = [existing for existing in results if existing.get("qa_id") != record["qa_id"]]
         results.append(result)
-        save_pickle(checkpoint_path, results)
+        save_pickle(checkpoint_path, {"config": config, "results": results})
 
     payload = {
         "results": results,
-        "method": args.method,
-        "model": args.model,
-        "temperature": args.temperature,
-        "top_k": args.top_k,
+        "config": config,
         "community_assignments": "precomputed during the study",
-        "token_usage": {
+        "session_token_usage": {
             "input": selector.input_tokens,
             "output": selector.output_tokens,
         },
@@ -481,4 +612,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (FileNotFoundError, KeyError, RuntimeError, ValueError) as error:
+        raise SystemExit(f"Error: {error}") from error

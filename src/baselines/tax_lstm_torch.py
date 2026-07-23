@@ -11,11 +11,11 @@ next-event time-delta regression. Suffix prediction is performed by iterative
 single-step forward passes until the EOS token ('!') is produced or
 `max_steps` is reached.
 
-Adaptation for the CTP-LLM evaluation:
+Adaptation for the TPGLR evaluation:
   - Activity vocabulary is filtered to 25 human-initiated P2P activities
     (excluding the 17 SRM/system-initiated activities of the original log).
-  - The model is trained on 2/3 of the cases, validated on the next 1/6, and
-    held out from the final 1/6 used for the QA evaluation.
+  - Cases are ordered chronologically and split 2:1:1 into training,
+    validation, and test partitions, matching the thesis setup.
   - Evaluation iterates over the 180 QA instances; for each, the prefix is
     fed in (timestamps reconstructed from the source log when available, or
     synthesized as 1-hour intervals from a fixed base date), suffix is
@@ -33,6 +33,7 @@ Outputs:
 
 import argparse
 import os
+import random
 import pickle
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -72,6 +73,19 @@ VALID_ACTS = {
     'Release Purchase Requisition', 'Remove Payment Block',
     'Update Order Confirmation', 'Vendor creates debit memo', 'Vendor creates invoice',
 }
+
+
+# ============================================================
+# Reproducibility
+# ============================================================
+
+def set_seed(seed):
+    """Set Python, NumPy, and PyTorch random seeds for a stable rerun."""
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
 
 
 # ============================================================
@@ -516,23 +530,36 @@ def predict_suffix(model, prefix_events, meta, device, max_steps=25):
 # ============================================================
 
 def dl_similarity(s1, s2):
-    """Length-normalized Damerau-Levenshtein similarity in [0, 1].
+    """Length-normalized optimal-string-alignment similarity in [0, 1]."""
+    max_len = max(len(s1), len(s2))
+    if max_len == 0:
+        return 1.0
 
-    Counts insertions, deletions, substitutions, and adjacent transpositions.
-    Returns 1 - edit_distance / max(len(s1), len(s2)), clamped to non-negative.
-    """
-    if not s1 and not s2: return 1.0
-    if not s1 or  not s2: return 0.0
-    l1, l2 = len(s1), len(s2)
-    d = np.arange(l2 + 1, dtype=float)
-    for i in range(1, l1 + 1):
-        prev = d.copy(); d[0] = i
-        for j in range(1, l2 + 1):
-            cost = 0 if s1[i-1] == s2[j-1] else 1
-            d[j] = min(d[j-1]+1, prev[j]+1, prev[j-1]+cost)
-            if i>1 and j>1 and s1[i-1]==s2[j-2] and s1[i-2]==s2[j-1]:
-                d[j] = min(d[j], prev[j-1])
-    return max(0.0, 1 - d[l2] / max(l1, l2))
+    rows, columns = len(s1), len(s2)
+    matrix = [[0] * (columns + 1) for _ in range(rows + 1)]
+    for row in range(rows + 1):
+        matrix[row][0] = row
+    for column in range(columns + 1):
+        matrix[0][column] = column
+
+    for row in range(1, rows + 1):
+        for column in range(1, columns + 1):
+            cost = 0 if s1[row - 1] == s2[column - 1] else 1
+            matrix[row][column] = min(
+                matrix[row - 1][column] + 1,
+                matrix[row][column - 1] + 1,
+                matrix[row - 1][column - 1] + cost,
+            )
+            if (
+                row > 1
+                and column > 1
+                and s1[row - 1] == s2[column - 2]
+                and s1[row - 2] == s2[column - 1]
+            ):
+                matrix[row][column] = min(
+                    matrix[row][column], matrix[row - 2][column - 2] + 1
+                )
+    return max(0.0, 1.0 - matrix[rows][columns] / max_len)
 
 
 def f1_sets(pred, answer):
@@ -647,8 +674,15 @@ def main():
                         help='Optional cap on parsed cases (for quick smoke tests).')
     parser.add_argument('--batch_size', type=int, default=512)
     parser.add_argument('--percentile', type=float, default=98.5)
+    parser.add_argument('--seed',       type=int, default=42)
     args = parser.parse_args()
 
+    if not Path(args.xes).is_file():
+        parser.error(f"XES file not found: {args.xes}")
+    if not Path(args.qa).is_file():
+        parser.error(f"QA dataset not found: {args.qa}")
+
+    set_seed(args.seed)
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     print(f"디바이스: {device}")
     if device.type == 'cuda':
@@ -662,16 +696,23 @@ def main():
 
     # Parse log
     cases = parse_xes(args.xes, valid_acts=VALID_ACTS, max_cases=args.max_cases)
+    if len(cases) < 4:
+        parser.error(
+            "Fewer than four usable cases remain after filtering; "
+            "a 2:1:1 split cannot be constructed."
+        )
 
     # Vocabulary
     char_idx, tgt_idx, tgt_idx_char = build_vocab(cases)
 
-    # 2/3 train / 1/6 val / 1/6 test split by sorted case_id
-    case_ids  = sorted(cases.keys())
+    # Chronological 2:1:1 train / validation / test split.
+    case_ids  = sorted(cases.keys(), key=lambda case_id: cases[case_id][0][1])
     n         = len(case_ids)
-    train_ids = case_ids[:int(n * 2/3)]
-    val_ids   = case_ids[int(n * 2/3):int(n * 5/6)]
-    test_ids  = case_ids[int(n * 5/6):]
+    train_end = int(n * 0.50)
+    val_end   = int(n * 0.75)
+    train_ids = case_ids[:train_end]
+    val_ids   = case_ids[train_end:val_end]
+    test_ids  = case_ids[val_end:]
     print(f"학습: {len(train_ids):,}  val: {len(val_ids):,}  test: {len(test_ids):,}")
 
     # Statistics fit on the train split only
@@ -697,6 +738,11 @@ def main():
             cases, train_ids, val_ids, meta, model_dir, args.batch_size
         )
     else:
+        if not Path(best_path).is_file():
+            parser.error(
+                f"Checkpoint not found for --skip_train: {best_path}. "
+                "Train first or place best_model.pt at that path."
+            )
         print(f"학습 건너뜀: {best_path}")
 
     # Load best checkpoint for evaluation

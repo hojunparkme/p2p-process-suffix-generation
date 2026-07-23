@@ -1,0 +1,946 @@
+qa_id,event_category,community_id,prefix,business_context_query,ground_truth_suffix
+2,Vendor creates debit memo,1,Create Purchase Requisition Item -> Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Vendor creates debit memo,"A purchase order was created and a vendor invoice was submitted.
+Goods were received and recorded.
+The vendor has now issued a debit memo against the original invoice.
+
+The debit memo indicates that the original invoice contained an error
+and the invoiced amount needs to be adjusted.
+The vendor invoice has not yet been formally recorded as an invoice receipt in the system.
+Because the debit memo disputes the invoice amount,
+the invoice must be formally recorded and then reversed
+to correct the financial records before settlement can proceed.
+
+What events are expected to occur next?",Record Invoice Receipt -> Cancel Invoice Receipt -> Clear Invoice
+4,Vendor creates debit memo,1,Create Purchase Order Item -> Change Storage Location -> Cancel Goods Receipt -> Vendor creates debit memo,"A purchase order was created but the goods receipt was cancelled,
+meaning no valid goods receipt exists in the system.
+The vendor has now issued a debit memo.
+
+The debit memo combined with the absence of a valid goods receipt
+indicates that the purchase order price is incorrect
+and needs to be corrected before the invoice records can be properly adjusted.
+
+What events are expected to occur next?",Change Price -> Cancel Invoice Receipt -> Clear Invoice
+6,Vendor creates debit memo,1,Create Purchase Requisition Item -> Create Purchase Order Item -> Vendor creates invoice -> Change Delivery Indicator -> Vendor creates debit memo,"A purchase order was created and a vendor invoice was submitted.
+The delivery indicator was then changed, altering the expected delivery scope.
+The vendor has now issued a debit memo against the invoice.
+
+The debit memo indicates that the invoice amount is incorrect
+given the change in delivery status.
+The vendor invoice has not yet been formally recorded as an invoice receipt.
+Because the delivery indicator change and the debit memo have created inconsistencies,
+the invoice must be formally recorded and then reversed,
+and a payment block will need to be resolved before settlement.
+
+What events are expected to occur next?",Record Invoice Receipt -> Cancel Invoice Receipt -> Remove Payment Block -> Clear Invoice
+9,Vendor creates debit memo,1,Vendor creates invoice -> Create Purchase Order Item -> Change Delivery Indicator -> Record Goods Receipt -> Vendor creates invoice -> Vendor creates debit memo,"A purchase order was created and goods were received.
+Two vendor invoices were submitted, with the delivery indicator changed between them.
+The vendor has now issued a debit memo against the second invoice.
+
+The debit memo indicates that the second invoice contains an error.
+The second invoice has not yet been formally recorded as an invoice receipt.
+Because the debit memo disputes the invoice amount,
+the invoice must be formally recorded and then reversed,
+followed by a corrected invoice receipt, before settlement can proceed.
+
+What events are expected to occur next?",Record Invoice Receipt -> Cancel Invoice Receipt -> Record Invoice Receipt -> Clear Invoice
+10,Vendor creates debit memo,1,Create Purchase Requisition Item -> Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Vendor creates debit memo,"A purchase order was created and goods were received.
+Two vendor invoices were submitted, with the invoice receipt recorded for the second one.
+A payment block had already been resolved earlier in the process.
+The vendor has now issued a debit memo against the recorded invoice receipt.
+
+The debit memo indicates that the recorded invoice receipt is incorrect.
+Because the debit memo disputes the recorded invoice amount,
+the invoice receipt must be reversed and the payment block resolved
+before settlement can proceed.
+
+What events are expected to occur next?",Cancel Invoice Receipt -> Remove Payment Block -> Clear Invoice
+11,Vendor creates debit memo,1,Create Purchase Order Item -> Record Invoice Receipt -> Vendor creates invoice -> Record Goods Receipt -> Remove Payment Block -> Vendor creates debit memo,"A purchase order was created and an invoice receipt was recorded
+before goods were formally received, which is out of normal sequence.
+After goods were received, a payment block had already been resolved.
+The vendor has now issued a debit memo.
+
+The debit memo combined with the out-of-sequence invoice receipt recording
+means the current invoice and goods records are inconsistent.
+The invoice receipt must be reversed, the goods receipt corrected,
+and the delivery status updated before settlement can proceed.
+
+What events are expected to occur next?",Cancel Invoice Receipt -> Cancel Goods Receipt -> Change Delivery Indicator -> Clear Invoice
+12,Vendor creates debit memo,5,Vendor creates invoice -> Create Purchase Order Item -> Record Goods Receipt -> Vendor creates debit memo,"A purchase order was created and goods were received.
+The vendor has issued a debit memo against the original invoice.
+
+The debit memo indicates that the original invoice amount is disputed.
+The vendor invoice has not yet been formally recorded as an invoice receipt.
+Because this involves a subsequent invoice adjustment,
+the invoice must be formally recorded and the subsequent invoice cancelled
+before a payment block can be resolved and settlement completed.
+
+What events are expected to occur next?",Record Invoice Receipt -> Cancel Subsequent Invoice -> Remove Payment Block -> Clear Invoice
+13,Vendor creates debit memo,1,Create Purchase Order Item -> Record Goods Receipt -> Record Service Entry Sheet -> Vendor creates invoice -> Vendor creates debit memo,"A purchase order was created, goods were received,
+and a service entry sheet was recorded.
+The vendor submitted an invoice and has now issued a debit memo against it,
+indicating the original invoice was incorrect.
+
+The debit memo means the original invoice amount is disputed and needs correction.
+A new corrected vendor invoice will need to be issued to replace the erroneous one.
+The corrected invoice must then be formally recorded, the original reversed,
+and the corrected version re-recorded before settlement can proceed.
+
+What events are expected to occur next?",Vendor creates invoice -> Record Invoice Receipt -> Cancel Invoice Receipt -> Record Invoice Receipt -> Clear Invoice
+16,Vendor creates debit memo,1,Vendor creates invoice -> Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Vendor creates debit memo,"A purchase order was created and goods were received.
+Two vendor invoices were submitted.
+The vendor has now issued a debit memo against the latest invoice.
+
+The debit memo indicates that the latest invoice contains an error.
+The latest invoice has not yet been formally recorded as an invoice receipt.
+The invoice should be formally recorded and the case settled
+based on the corrected invoice amount.
+
+What events are expected to occur next?",Record Invoice Receipt -> Clear Invoice
+17,Vendor creates debit memo,5,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Vendor creates invoice -> Vendor creates debit memo,"A purchase order was created, goods were received,
+and an invoice receipt was recorded.
+A second vendor invoice was submitted.
+The vendor has now issued a debit memo against the second invoice.
+
+The debit memo indicates that the second invoice is disputed.
+Because the second invoice is a subsequent invoice,
+it must be formally recorded as a subsequent invoice receipt
+and then cancelled to reverse the disputed amount.
+A payment block will also need to be resolved before settlement.
+
+What events are expected to occur next?",Record Subsequent Invoice -> Cancel Subsequent Invoice -> Remove Payment Block -> Clear Invoice
+19,Vendor creates debit memo,1,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Remove Payment Block -> Vendor creates invoice -> Vendor creates debit memo,"A purchase order was created, goods were received,
+and an invoice was processed with a payment block resolved.
+A second vendor invoice was submitted.
+The vendor has now issued a debit memo against the second invoice.
+
+The debit memo indicates that the second invoice contains an error.
+The second invoice receipt has been recorded but is now invalid.
+The invoice receipt must be reversed before settlement can proceed.
+
+What events are expected to occur next?",Record Invoice Receipt -> Cancel Invoice Receipt -> Clear Invoice
+28,Vendor creates debit memo,1,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Vendor creates invoice -> Vendor creates debit memo,"A purchase order was created and goods were received.
+Two vendor invoices were submitted.
+The vendor has now issued a debit memo against the latest invoice.
+
+The debit memo indicates that the latest invoice contains an error
+and the invoiced amount needs to be adjusted.
+The invoice has not yet been formally recorded as an invoice receipt.
+Because the debit memo dispute will trigger a payment block upon recording,
+multiple correction cycles involving invoice receipt recording,
+payment block resolution, and invoice reversal will be needed.
+
+What events are expected to occur next?",Record Invoice Receipt -> Remove Payment Block -> Cancel Invoice Receipt -> Record Invoice Receipt -> Remove Payment Block -> Clear Invoice
+30,Vendor creates debit memo,1,Create Purchase Requisition Item -> Create Purchase Order Item -> Vendor creates invoice -> Change Delivery Indicator -> Record Invoice Receipt -> Vendor creates debit memo,"A purchase order was created and a vendor invoice was submitted.
+The delivery indicator was changed, and the invoice receipt was recorded.
+The vendor has now issued a debit memo against the recorded invoice receipt.
+
+The debit memo indicates that the recorded invoice receipt is incorrect.
+The invoice receipt must be reversed and the payment block resolved.
+The case does not need to proceed to full financial settlement at this stage.
+
+What events are expected to occur next?",Cancel Invoice Receipt -> Remove Payment Block
+31,Vendor creates debit memo,1,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Cancel Goods Receipt -> Vendor creates debit memo,"A purchase order was created and a vendor invoice was submitted.
+Goods were received but the goods receipt was subsequently cancelled,
+leaving no valid goods receipt in the system.
+The vendor has now issued a debit memo.
+
+The debit memo combined with the absence of a valid goods receipt
+means the invoice records are inconsistent.
+The invoice must be formally recorded and then reversed
+and the payment block resolved before settlement can proceed.
+
+What events are expected to occur next?",Record Invoice Receipt -> Cancel Invoice Receipt -> Remove Payment Block -> Clear Invoice
+32,Vendor creates debit memo,4,Create Purchase Order Item -> Receive Order Confirmation -> Vendor creates invoice -> Record Goods Receipt -> Vendor creates debit memo,"A purchase order was created, an order confirmation was received,
+goods were received and recorded, and a vendor invoice was submitted.
+The vendor has now issued a debit memo against the invoice.
+
+The debit memo indicates that the invoice amount is disputed.
+The invoice has not yet been formally recorded as an invoice receipt.
+Because this involves a subsequent invoice adjustment,
+the invoice must be formally recorded and the subsequent invoice cancelled
+before settlement can proceed.
+
+What events are expected to occur next?",Record Invoice Receipt -> Cancel Subsequent Invoice -> Clear Invoice
+34,Vendor creates debit memo,5,Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Vendor creates debit memo,"A purchase order was created, goods were received,
+a vendor invoice was submitted, and the invoice receipt was recorded.
+The vendor has now issued a debit memo against the recorded invoice.
+
+The debit memo indicates that the recorded invoice amount is disputed.
+A payment block has been triggered.
+Because this involves a subsequent invoice adjustment,
+the payment block must be resolved and the subsequent invoice cancelled
+before settlement can proceed.
+
+What events are expected to occur next?",Remove Payment Block -> Cancel Subsequent Invoice -> Clear Invoice
+38,Vendor creates debit memo,5,Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Vendor creates debit memo,"A purchase order was created, goods were received,
+and a vendor invoice was submitted.
+The vendor has now issued a debit memo against the invoice.
+
+The debit memo indicates that the invoice amount is disputed.
+The invoice has not yet been formally recorded as an invoice receipt.
+Because this involves a subsequent invoice adjustment,
+after formally recording the invoice receipt,
+the payment block must be resolved and the subsequent invoice cancelled
+before settlement can proceed.
+
+What events are expected to occur next?",Record Invoice Receipt -> Remove Payment Block -> Cancel Subsequent Invoice -> Clear Invoice
+41,Cancel Invoice Receipt,2,Create Purchase Order Item -> Change Delivery Indicator -> Record Goods Receipt -> Vendor creates invoice -> Change Delivery Indicator -> Vendor creates debit memo -> Record Invoice Receipt -> Cancel Invoice Receipt,"A purchase order was created, goods were received, and a vendor invoice was processed. The delivery indicator was changed twice during the process, and a debit memo was issued. The invoice receipt was recorded and then cancelled. With the invoice receipt reversed and the delivery indicator having changed, the invoice is blocked from payment. What events are needed to bring this case to financial settlement?",Remove Payment Block -> Clear Invoice
+50,Cancel Invoice Receipt,1,Create Purchase Order Item -> Vendor creates debit memo -> Vendor creates invoice -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Cancel Invoice Receipt,"A purchase order was created, a debit memo was issued early in the process, and then two vendor invoices were created with goods received in between. An invoice receipt was recorded and then cancelled. The invoice has a payment block due to the prior debit memo and the cancellation of the invoice receipt. What events are needed to settle this case?",Remove Payment Block -> Clear Invoice
+53,Cancel Invoice Receipt,1,Create Purchase Order Item -> Vendor creates invoice -> Record Invoice Receipt -> Vendor creates debit memo -> Record Goods Receipt -> Remove Payment Block -> Vendor creates invoice -> Cancel Invoice Receipt,"A purchase order was created, an invoice receipt was recorded, a debit memo was issued, goods were received, and a payment block had already been resolved earlier in the process. A second vendor invoice was then processed but its invoice receipt was cancelled. The case currently has a cancelled invoice receipt and a previously removed payment block. A new valid invoice receipt is needed. What events are expected?",Record Invoice Receipt -> Clear Invoice
+55,Cancel Invoice Receipt,1,Create Purchase Order Item -> Vendor creates invoice -> Change Quantity -> Change Price -> Record Goods Receipt -> Change Quantity -> Record Invoice Receipt -> Cancel Invoice Receipt,"A purchase order was created with quantity and price adjustments made during processing. Goods were received, the quantity was adjusted again, and an invoice receipt was recorded and then cancelled. Due to the price and quantity changes, the invoice has a payment block and the vendor needs to issue an adjustment before settlement. What events are needed to complete this case?",Remove Payment Block -> Vendor creates debit memo -> Clear Invoice
+58,Cancel Invoice Receipt,1,Create Purchase Order Item -> Receive Order Confirmation -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Vendor creates debit memo -> Cancel Invoice Receipt,"A purchase order was created, an order confirmation was received, goods were received, a vendor invoice was created, and the invoice receipt was recorded. A debit memo was then issued and the invoice receipt was cancelled. The debit memo has invalidated the invoice receipt and the invoice is now blocked from payment. What events are needed to resolve this and settle the case?",Remove Payment Block -> Clear Invoice
+67,Cancel Invoice Receipt,1,Create Purchase Order Item -> Vendor creates invoice -> Vendor creates debit memo -> Record Goods Receipt -> Record Invoice Receipt -> Cancel Invoice Receipt,"A purchase order was created, a vendor invoice and debit memo were issued, goods were received, and an invoice receipt was recorded and then cancelled. The debit memo invalidated the invoice and the cancelled invoice receipt leaves no valid financial record. A corrected invoice receipt needs to be recorded to settle the case. What events are needed?",Record Invoice Receipt -> Clear Invoice
+70,Cancel Invoice Receipt,1,Create Purchase Requisition Item -> Create Purchase Order Item -> Record Invoice Receipt -> Vendor creates invoice -> Record Goods Receipt -> Remove Payment Block -> Cancel Invoice Receipt,"A purchase order was created and an invoice receipt was recorded before the vendor invoice was even created, which is out of normal sequence. After goods were received, a payment block had already been resolved earlier in the process, and the invoice receipt was then cancelled. The out-of-sequence recording and subsequent cancellation has left the case without a valid invoice receipt. The vendor needs to formally issue an adjustment before settlement. What events are needed?",Vendor creates debit memo -> Clear Invoice
+74,Cancel Invoice Receipt,0,Create Purchase Order Item -> Change Price -> Vendor creates invoice -> Record Invoice Receipt -> Record Goods Receipt -> Cancel Invoice Receipt,"A purchase order was created, the price was changed, a vendor invoice was created, and the invoice receipt was recorded. After goods were received, the invoice receipt was cancelled. The price change created a discrepancy between the purchase order and the invoice, which triggered a payment block when the invoice receipt was cancelled. What events are needed to resolve this and settle the case?",Remove Payment Block -> Clear Invoice
+77,Cancel Invoice Receipt,1,Create Purchase Requisition Item -> Create Purchase Order Item -> Record Invoice Receipt -> Vendor creates invoice -> Vendor creates debit memo -> Vendor creates invoice -> Record Goods Receipt -> Cancel Invoice Receipt,"A purchase order was created and an invoice receipt was recorded out of sequence before the vendor invoice was created. A debit memo was then issued, and after two vendor invoices and a goods receipt, the latest invoice receipt was cancelled. The records have gone through multiple corrections and the latest cancellation leaves no valid invoice receipt. What events are needed to close this case?",Record Invoice Receipt -> Clear Invoice
+78,Cancel Invoice Receipt,1,Create Purchase Order Item -> Vendor creates invoice -> Vendor creates debit memo -> Record Invoice Receipt -> Cancel Invoice Receipt,"A purchase order was created, a vendor invoice and debit memo were issued, an invoice receipt was recorded, and then cancelled. The debit memo invalidated the original invoice and the cancelled receipt leaves no valid financial record. What single event is needed to begin settling this procurement case?",Clear Invoice
+80,Cancel Invoice Receipt,1,Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Cancel Goods Receipt -> Change Quantity -> Vendor creates debit memo -> Cancel Invoice Receipt,"A purchase order was created, goods were received, a vendor invoice was created and invoice receipt recorded. The goods receipt was then cancelled, the quantity was adjusted, a debit memo was issued, and the invoice receipt was cancelled. The goods receipt has been reversed and the quantity changed, so the delivery indicator needs to be updated to reflect the new delivery status before the case can be settled. What events are needed?",Change Delivery Indicator -> Clear Invoice
+81,Cancel Invoice Receipt,1,Create Purchase Order Item -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Cancel Goods Receipt -> Vendor creates debit memo -> Cancel Invoice Receipt,"A purchase order was created with a quantity adjustment, goods were received, a vendor invoice was created, and the invoice receipt was recorded. The goods receipt was then cancelled, a debit memo was issued, and the invoice receipt was cancelled. The goods records have been reversed and the quantity adjusted, so the delivery completion status needs to be updated before the case can proceed. What events are needed?",Change Delivery Indicator -> Clear Invoice
+83,Cancel Invoice Receipt,1,Create Purchase Order Item -> Cancel Goods Receipt -> Change Price -> Vendor creates debit memo -> Cancel Invoice Receipt,"A purchase order was created but the goods receipt was cancelled, the price was changed, a debit memo was issued, and the invoice receipt was cancelled. All goods and invoice records have been reversed or cancelled. The case has been fully reversed and needs to be settled in its current corrected state. What single event is needed next?",Clear Invoice
+87,Cancel Invoice Receipt,1,Create Purchase Order Item -> Cancel Goods Receipt -> Vendor creates debit memo -> Cancel Invoice Receipt,"A purchase order was created, the goods receipt was cancelled, a debit memo was issued, and the invoice receipt was cancelled. All records have been reversed with no valid goods or invoice records remaining. The case needs to be financially closed despite the reversals. What single event is needed?",Clear Invoice
+88,Cancel Invoice Receipt,1,Create Purchase Order Item -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Vendor creates debit memo -> Record Invoice Receipt -> Cancel Invoice Receipt,"A purchase order was created with a quantity adjustment, goods were received, a vendor invoice and debit memo were issued, an invoice receipt was recorded, and then cancelled. The quantity adjustment and debit memo have triggered a payment block. A corrected invoice receipt needs to be re-recorded to proceed. What events are needed to bring this case to settlement?",Remove Payment Block -> Record Invoice Receipt -> Clear Invoice
+91,Change Quantity,2,Create Purchase Order Item -> Change Price -> Change Delivery Indicator -> Change Quantity,"A purchase order item was created.
+After creation, the unit price was adjusted and the delivery indicator was updated.
+The ordered quantity was then changed to reflect the actual procurement requirement.
+
+No goods have been physically received or recorded in the system yet.
+The purchase order is now ready to proceed to the next stage.
+
+What event is expected to occur next?",Record Goods Receipt
+94,Change Quantity,0,Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Change Quantity,"A purchase order item was created and goods were received and recorded.
+The vendor submitted an invoice and the invoice receipt was recorded in the system.
+
+During post-processing review, it was identified that the quantity on the purchase order
+does not match the quantity that was actually delivered and invoiced.
+Because of this quantity discrepancy, the invoice verification has failed
+and a payment block has been triggered.
+
+An additional goods receipt is needed to reconcile the total received quantity
+with the corrected purchase order quantity before financial settlement can proceed.
+
+What events are expected to occur next?",Record Goods Receipt -> Remove Payment Block -> Clear Invoice
+95,Change Quantity,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Change Quantity,"A purchase order was created and the ordered quantity was adjusted.
+Goods were received and recorded. The vendor submitted an invoice.
+The quantity was then adjusted again after the initial goods receipt was recorded.
+
+The second quantity adjustment means the total quantity received in the system
+no longer matches the corrected purchase order quantity.
+The invoice has not yet been fully processed.
+An additional goods receipt is needed to cover the remaining quantity.
+
+What events are expected to occur next?",Record Goods Receipt -> Record Invoice Receipt
+97,Change Quantity,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Change Quantity,"A purchase order was created and a vendor invoice was submitted.
+Goods were received and recorded.
+The ordered quantity was then adjusted after the goods receipt was already recorded.
+
+The quantity adjustment after goods receipt means the purchase order quantity
+no longer matches the received amount.
+The vendor invoice has not yet been formally recorded as an invoice receipt.
+Because the quantity discrepancy will trigger a payment block upon invoice recording,
+the invoice receipt must be recorded and the block resolved.
+
+What events are expected to occur next?",Record Invoice Receipt -> Remove Payment Block
+99,Change Quantity,0,Create Purchase Order Item -> Record Goods Receipt -> Cancel Goods Receipt -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Vendor creates invoice -> Remove Payment Block -> Vendor creates invoice -> Change Quantity,"A purchase order was created.
+Goods were received, cancelled, and re-received across multiple cycles.
+Multiple vendor invoices were submitted and processed.
+A payment block was resolved during processing.
+A third vendor invoice was submitted, and the quantity was then adjusted again.
+
+The repeated goods receipt corrections and the latest quantity adjustment
+mean the total quantity received does not yet match the corrected purchase order quantity.
+An additional goods receipt is needed, followed by quantity correction and invoice processing,
+before the case can be financially settled.
+
+What events are expected to occur next?",Record Goods Receipt -> Change Quantity -> Record Invoice Receipt -> Remove Payment Block -> Clear Invoice
+100,Change Quantity,0,Create Purchase Order Item -> Vendor creates invoice -> Record Invoice Receipt -> Change Price -> Change Quantity,"A purchase order was created and a vendor invoice was submitted.
+The invoice receipt was recorded in the system.
+The unit price was then changed, and the ordered quantity was adjusted.
+
+The price and quantity changes after invoice receipt recording mean
+the recorded invoice no longer matches the corrected purchase order.
+The goods have not yet been received in the system.
+Because of these discrepancies, a payment block has been triggered
+and the goods receipt must be recorded before settlement can proceed.
+
+What events are expected to occur next?",Record Goods Receipt -> Remove Payment Block -> Clear Invoice
+102,Change Quantity,2,Create Purchase Order Item -> Change Price -> Change Quantity -> Record Goods Receipt -> Change Quantity -> Change Delivery Indicator -> Vendor creates invoice -> Change Quantity,"A purchase order was created with multiple price and quantity adjustments.
+Goods were received and recorded.
+The delivery indicator was updated.
+A vendor invoice was submitted.
+The quantity was adjusted again after the vendor invoice was already in the system.
+
+The latest quantity adjustment means the purchase order quantity
+differs from what the vendor invoiced.
+The invoice has not yet been formally recorded.
+An additional goods receipt is needed to reconcile the remaining quantity
+before the invoice can be processed.
+
+What events are expected to occur next?",Record Goods Receipt -> Record Invoice Receipt -> Clear Invoice
+103,Change Quantity,4,Create Purchase Requisition Item -> Create Purchase Order Item -> Receive Order Confirmation -> Record Goods Receipt -> Change Quantity,"A purchase order was created and an order confirmation was received from the vendor.
+Goods were received and recorded.
+The ordered quantity was then adjusted after the goods receipt was already recorded.
+
+The quantity adjustment after goods receipt means the delivered quantity
+recorded in the system does not match the corrected purchase order quantity.
+The delivery completion status needs to be updated to reflect
+that additional deliveries may be expected under the revised quantity.
+
+What events are expected to occur next?",Change Delivery Indicator -> Vendor creates invoice -> Record Invoice Receipt
+106,Change Quantity,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Change Storage Location -> Change Quantity,"A purchase order was created with a storage location specification.
+The ordered quantity was adjusted.
+
+No goods have been received or invoiced yet.
+The purchase order is at an early stage with the quantity now confirmed.
+The procurement process needs to advance to goods receipt and invoicing.
+
+What events are expected to occur next to complete this procurement case?",Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Clear Invoice
+107,Change Quantity,0,Create Purchase Order Item -> Change Quantity -> Delete Purchase Order Item -> Change Quantity,"A purchase order item was created and the ordered quantity was adjusted.
+The purchase order item was then deleted from the system.
+The quantity was adjusted again after the deletion.
+
+The purchase order item is currently deleted in the system.
+It cannot proceed to goods receipt or invoicing while in a deleted state.
+
+What event is expected to occur next?",Reactivate Purchase Order Item
+108,Change Quantity,0,Create Purchase Order Item -> Change Quantity -> Vendor creates invoice -> Change Quantity -> Record Goods Receipt -> Record Invoice Receipt -> Change Price -> Remove Payment Block -> Change Quantity,"A purchase order was created with multiple quantity adjustments.
+A vendor invoice was submitted and goods were received.
+The invoice receipt was recorded.
+The unit price was then changed, and a payment block was resolved.
+The quantity was adjusted again after all of this processing.
+
+The latest quantity adjustment means the purchase order quantity
+no longer matches the previously processed invoice and goods receipt.
+A new vendor invoice needs to be submitted and processed
+to reflect the corrected quantity before the case can be settled.
+
+What events are expected to occur next?",Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Clear Invoice
+109,Change Quantity,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Change Quantity -> Vendor creates invoice -> Change Quantity,"A purchase order was created and the ordered quantity was adjusted.
+A vendor invoice was submitted.
+The quantity was adjusted again after the vendor invoice was already in the system.
+
+The second quantity adjustment means the purchase order quantity
+differs from what the vendor originally invoiced.
+No goods have been received in the system yet.
+A new goods receipt must be recorded, a corrected vendor invoice submitted,
+and the invoice processed before the case can be settled.
+
+What events are expected to occur next?",Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Clear Invoice
+111,Change Quantity,4,Create Purchase Requisition Item -> Create Purchase Order Item -> Receive Order Confirmation -> Change Quantity,"A purchase order was created and an order confirmation was received from the vendor.
+The ordered quantity was adjusted.
+
+Upon reviewing the adjusted quantity against the order confirmation,
+it was determined that the quantity as adjusted cannot be fulfilled
+under the current purchase order terms.
+The purchase order item needs to be removed from the system.
+
+What event is expected to occur next?",Delete Purchase Order Item
+112,Change Quantity,2,Create Purchase Order Item -> Change Quantity -> Vendor creates invoice -> Record Invoice Receipt -> Record Goods Receipt -> Change Quantity,"A purchase order was created and the ordered quantity was adjusted.
+A vendor invoice was submitted and the invoice receipt was recorded.
+Goods were received and recorded.
+The quantity was adjusted again after the goods receipt was already recorded.
+
+The second quantity adjustment means the total delivered quantity
+does not match the purchase order quantity.
+The delivery completion status needs to be updated to reflect
+that additional deliveries are expected,
+and the payment block triggered by the discrepancy needs to be resolved.
+
+What events are expected to occur next?",Change Delivery Indicator -> Record Goods Receipt -> Remove Payment Block -> Clear Invoice
+116,Change Quantity,5,Create Purchase Order Item -> Release Purchase Order -> Change Approval for Purchase Order -> Change Quantity,"A purchase order was created and went through release and approval.
+The ordered quantity was adjusted after the approval process.
+
+The purchase order is now in an approved state with the revised quantity confirmed.
+No goods have been received or invoiced yet.
+The procurement process needs to advance to goods receipt and invoicing.
+
+What events are expected to occur next?",Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt
+118,Change Quantity,4,Create Purchase Order Item -> Receive Order Confirmation -> Change Quantity,"A purchase order was created and an order confirmation was received.
+The ordered quantity was adjusted to reflect the actual procurement requirement.
+
+No goods have been received or invoiced yet.
+The purchase order quantity is now confirmed and the process needs to advance.
+
+What events are expected to occur next to complete this procurement case?",Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Clear Invoice
+120,Change Quantity,0,Create Purchase Order Item -> Change Approval for Purchase Order -> Vendor creates invoice -> Change Quantity,"A purchase order was created and went through an approval step.
+A vendor invoice was submitted.
+The ordered quantity was adjusted after the vendor invoice was already in the system.
+
+The quantity adjustment after vendor invoice submission means
+the purchase order quantity no longer matches the invoiced amount.
+No goods have been received in the system yet.
+Goods must be received and the invoice processed based on the corrected quantity.
+
+What events are expected to occur next?",Record Goods Receipt -> Record Invoice Receipt
+122,Change Quantity,0,Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Cancel Goods Receipt -> Remove Payment Block -> Change Quantity,"A purchase order was created and goods were received and recorded.
+A vendor invoice was submitted and the invoice receipt was recorded.
+The goods receipt was then cancelled, removing the valid goods record.
+A payment block had already been resolved earlier in the process.
+The quantity was then adjusted.
+
+The goods receipt cancellation means there is no valid goods receipt in the system.
+The quantity adjustment further changes the expected delivery amount.
+A new goods receipt must be recorded before the invoice can be settled.
+
+What events are expected to occur next?",Record Goods Receipt -> Clear Invoice
+124,Change Quantity,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Change Quantity,"A purchase order was created and the ordered quantity was adjusted.
+
+No vendor invoice or goods receipt has been recorded yet.
+The purchase order is at an early stage with the quantity confirmed.
+The procurement process needs to advance to invoicing and goods receipt.
+
+What events are expected to occur next to complete this procurement case?",Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Clear Invoice
+125,Change Quantity,0,Create Purchase Order Item -> Change Quantity -> Change Price -> Change Quantity,"A purchase order was created and the ordered quantity was adjusted.
+The unit price was then changed.
+The quantity was adjusted again after the price change.
+
+Both the price and quantity have been corrected,
+but no goods have been received or invoiced yet.
+The purchase order is ready to proceed to goods receipt and invoicing.
+
+What events are expected to occur next to complete this procurement case?",Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Clear Invoice
+126,Change Quantity,4,Create Purchase Order Item -> Receive Order Confirmation -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Change Quantity,"A purchase order was created and an order confirmation was received.
+A vendor invoice was submitted, goods were received, and the invoice receipt was recorded.
+The ordered quantity was then adjusted after all of this processing.
+
+The quantity adjustment after invoice receipt recording means
+the total delivered quantity recorded in the system
+no longer matches the corrected purchase order quantity.
+The delivery completion status needs to be updated to reflect
+whether additional deliveries are still expected.
+
+What events are expected to occur next?",Change Delivery Indicator -> Record Goods Receipt
+129,Change Quantity,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Change Quantity,"A purchase order was created and goods were received.
+A vendor invoice was submitted.
+The ordered quantity was then adjusted after the goods receipt.
+
+The quantity adjustment means the purchase order quantity
+no longer reflects the amount originally received.
+The vendor invoice has not yet been formally recorded as an invoice receipt.
+Additional goods receipts and invoice processing cycles may be needed
+to fully reconcile the delivered quantity with the corrected purchase order.
+
+What events are expected to occur next?",Record Invoice Receipt -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Clear Invoice
+130,Change Quantity,2,Create Purchase Order Item -> Change Approval for Purchase Order -> Change Quantity -> Vendor creates invoice -> Record Goods Receipt -> Change Quantity,"A purchase order was created with an approval step.
+The ordered quantity was adjusted and a vendor invoice was submitted.
+Goods were received and the quantity was adjusted again.
+
+The second quantity adjustment after goods receipt means
+the delivered quantity recorded in the system
+does not match the corrected purchase order quantity.
+The delivery completion status needs to be updated,
+and additional goods receipt and quantity correction cycles are needed
+before the invoice can be processed.
+
+What events are expected to occur next?",Change Delivery Indicator -> Change Quantity -> Record Goods Receipt -> Change Quantity -> Record Invoice Receipt
+132,Change Quantity,0,Create Purchase Order Item -> Change Price -> Vendor creates invoice -> Change Quantity,"A purchase order was created and the unit price was changed.
+A vendor invoice was submitted.
+The ordered quantity was then adjusted after the vendor invoice was already in the system.
+
+The quantity adjustment means the purchase order quantity
+no longer matches the invoiced amount.
+No goods have been received in the system yet.
+Goods must be received and the invoice processed based on the corrected quantity.
+
+What events are expected to occur next?",Record Goods Receipt -> Record Invoice Receipt -> Clear Invoice
+133,Change Quantity,0,Create Purchase Order Item -> Record Goods Receipt -> Change Quantity,"A purchase order was created and goods were received and recorded.
+The ordered quantity was then adjusted after the goods receipt.
+
+The quantity adjustment means the quantity recorded in the goods receipt
+no longer matches the corrected purchase order quantity.
+The goods receipt record needs to be corrected
+to reflect the actual delivered quantity.
+
+What events are expected to occur next?",Record Goods Receipt -> Cancel Goods Receipt
+135,Change Quantity,0,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Change Quantity -> Record Invoice Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Change Quantity,"A purchase order was created and goods were received.
+The quantity was adjusted and two vendor invoices were processed.
+The quantity was adjusted again after all of this processing.
+
+The latest quantity adjustment means the total quantity received
+does not yet match the corrected purchase order quantity.
+An additional goods receipt is needed to cover the remaining quantity
+before the invoice can be settled.
+
+What events are expected to occur next?",Record Goods Receipt -> Remove Payment Block -> Clear Invoice
+136,Change Quantity,4,Create Purchase Order Item -> Receive Order Confirmation -> Vendor creates invoice -> Change Price -> Change Quantity,"A purchase order was created and an order confirmation was received.
+A vendor invoice was submitted, and the unit price and ordered quantity were adjusted.
+
+The price and quantity adjustments mean the purchase order terms
+have been revised after the vendor invoice was submitted.
+No goods have been received in the system yet.
+Goods must be received and the invoice processed based on the corrected terms.
+
+What events are expected to occur next?",Record Goods Receipt -> Record Invoice Receipt -> Clear Invoice
+137,Change Quantity,2,Create Purchase Order Item -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Change Quantity,"A purchase order was created and the ordered quantity was adjusted.
+Goods were received and recorded.
+A vendor invoice was submitted.
+The quantity was adjusted again after the goods receipt.
+
+The second quantity adjustment means the total delivered quantity
+does not match the corrected purchase order quantity.
+The delivery completion status needs to be updated
+to reflect the revised delivery scope before the invoice can be processed.
+
+What events are expected to occur next?",Change Delivery Indicator -> Record Invoice Receipt -> Clear Invoice
+138,Change Quantity,2,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Change Quantity,"A purchase order was created and a vendor invoice was submitted.
+Goods were received and recorded.
+The ordered quantity was then adjusted after the goods receipt.
+
+The quantity adjustment after goods receipt means
+the delivered amount does not match the corrected purchase order quantity.
+The delivery completion status needs to be updated,
+and further quantity correction and invoice processing are needed
+before the case can be settled.
+
+What events are expected to occur next?",Change Delivery Indicator -> Record Invoice Receipt -> Change Quantity -> Remove Payment Block -> Clear Invoice
+139,Change Quantity,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Record Goods Receipt -> Change Quantity,"A purchase order was created and goods were received.
+The ordered quantity was then adjusted after the goods receipt.
+
+The quantity adjustment means the goods receipt quantity
+does not match the corrected purchase order quantity.
+No vendor invoice has been processed yet.
+The invoice needs to be submitted and processed based on the corrected quantity.
+
+What events are expected to occur next?",Record Invoice Receipt -> Vendor creates invoice -> Clear Invoice
+142,Change Quantity,2,Create Purchase Order Item -> Record Goods Receipt -> Cancel Goods Receipt -> Record Goods Receipt -> Change Quantity,"A purchase order was created and goods were received.
+The goods receipt was then cancelled and goods were re-received.
+The ordered quantity was adjusted after the re-receipt.
+
+The quantity adjustment after re-receipt means
+the total delivered quantity recorded in the system
+may not yet match the corrected purchase order quantity.
+The delivery completion status needs to be updated
+to reflect the actual delivery situation.
+
+What events are expected to occur next?",Change Delivery Indicator -> Record Goods Receipt
+143,Change Quantity,4,Create Purchase Order Item -> Receive Order Confirmation -> Change Quantity -> Delete Purchase Order Item -> Change Quantity -> Reactivate Purchase Order Item -> Change Quantity,"A purchase order was created and an order confirmation was received.
+The ordered quantity was adjusted, the purchase order item was deleted and reactivated,
+and the quantity was adjusted multiple times.
+
+The purchase order is now active with the final quantity confirmed.
+No goods have been received in the system yet.
+The procurement process needs to advance to goods receipt and invoicing.
+
+What events are expected to occur next to complete this procurement case?",Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Clear Invoice
+146,Change Quantity,1,Create Purchase Order Item -> Vendor creates invoice -> Vendor creates debit memo -> Record Invoice Receipt -> Block Purchase Order Item -> Change Quantity,"A purchase order was created and a vendor invoice and debit memo were submitted.
+An invoice receipt was recorded.
+The purchase order was then blocked and the quantity was adjusted.
+
+The purchase order is currently blocked with an active invoice receipt
+that was recorded before the blocking.
+The quantity adjustment further changes the expected delivery amount.
+The purchase order must be reactivated, the invoice corrected,
+and goods received before the case can be settled.
+
+What events are expected to occur next?",Reactivate Purchase Order Item -> Record Goods Receipt -> Remove Payment Block -> Cancel Invoice Receipt -> Record Invoice Receipt -> Clear Invoice
+147,Change Quantity,2,Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Change Quantity,"A purchase order was created and goods were received.
+A vendor invoice was submitted.
+The ordered quantity was then adjusted after the goods receipt.
+
+The quantity adjustment after goods receipt means
+the delivered quantity does not match the corrected purchase order quantity.
+The vendor invoice has not yet been formally recorded as an invoice receipt.
+The delivery completion status needs to be updated after the invoice is recorded.
+
+What events are expected to occur next?",Record Invoice Receipt -> Change Delivery Indicator -> Clear Invoice
+148,Change Quantity,0,Create Purchase Order Item -> Block Purchase Order Item -> Reactivate Purchase Order Item -> Vendor creates invoice -> Change Quantity,"A purchase order was created, blocked, and reactivated.
+A vendor invoice was submitted.
+The ordered quantity was then adjusted.
+
+The purchase order is now active with a revised quantity.
+No goods have been received in the system yet.
+Goods must be received and the invoice processed based on the corrected quantity.
+
+What events are expected to occur next?",Record Goods Receipt -> Record Invoice Receipt -> Clear Invoice
+149,Change Quantity,0,Create Purchase Order Item -> Change Storage Location -> Vendor creates invoice -> Change Quantity,"A purchase order was created with a storage location specification.
+A vendor invoice was submitted.
+The ordered quantity was then adjusted after the vendor invoice was already in the system.
+
+The quantity adjustment means the purchase order quantity
+no longer matches the invoiced amount.
+No goods have been received in the system yet.
+Goods must be received and the invoice processed,
+but the quantity discrepancy will trigger a payment block upon processing.
+
+What events are expected to occur next?",Record Goods Receipt -> Record Invoice Receipt -> Remove Payment Block -> Clear Invoice
+152,Change Delivery Indicator,2,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Remove Payment Block -> Change Delivery Indicator,"A purchase order was created, goods were received, a vendor invoice was processed with the invoice receipt recorded, and a payment block had already been resolved earlier in the process. The delivery indicator was then changed, signaling that the expected delivery scope has changed. Because the delivery indicator change means more goods are expected than originally recorded, the purchase order quantity needs to be adjusted to reflect the revised delivery plan. What events are needed to bring this case to final settlement?",Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Remove Payment Block -> Clear Invoice
+153,Change Delivery Indicator,2,Create Purchase Order Item -> Record Goods Receipt -> Cancel Goods Receipt -> Record Goods Receipt -> Change Delivery Indicator,"A purchase order was created, goods were received, then the goods receipt was cancelled and goods were re-received. The delivery indicator was then changed. Because the goods receipt was corrected and the delivery indicator now reflects a different delivery status, the invoice needs to be processed based on the updated records. What events are needed to complete this procurement case?",Vendor creates invoice -> Record Invoice Receipt -> Remove Payment Block -> Clear Invoice
+155,Change Delivery Indicator,2,Create Purchase Order Item -> Change Approval for Purchase Order -> Change Quantity -> Vendor creates invoice -> Record Goods Receipt -> Change Quantity -> Change Delivery Indicator,"A purchase order was created with approval, the quantity was adjusted, a vendor invoice was created, goods were received, and the quantity was adjusted again. The delivery indicator was then changed. Because the quantity has been adjusted multiple times and the delivery indicator now reflects a different status, the delivery records need to be finalized before the invoice can be settled. What events are needed?",Change Quantity -> Record Goods Receipt -> Change Quantity -> Record Invoice Receipt
+156,Change Delivery Indicator,2,Create Purchase Order Item -> Vendor creates invoice -> Change Quantity -> Record Goods Receipt -> Change Quantity -> Change Delivery Indicator,"A purchase order was created, a vendor invoice was created, the quantity was adjusted, goods were received, and the quantity was adjusted again. The delivery indicator was then changed. The vendor invoice has not yet been formally recorded as an invoice receipt. The quantity adjustments and delivery indicator change indicate that additional deliveries and invoice processing will be needed after the initial invoice receipt is recorded. What events are expected next?",Record Invoice Receipt -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Change Quantity -> Change Delivery Indicator
+158,Change Delivery Indicator,2,Create Purchase Order Item -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Change Quantity -> Change Delivery Indicator,"A purchase order was created, the quantity was adjusted, goods were received, a vendor invoice was created, the quantity was adjusted again, and the delivery indicator was changed. The second quantity adjustment and delivery indicator change indicate that additional goods still need to be received to fulfill the corrected order quantity. What events are needed to finalize this case?",Record Goods Receipt -> Record Invoice Receipt -> Clear Invoice
+160,Change Delivery Indicator,2,Create Purchase Order Item -> Vendor creates invoice -> Record Invoice Receipt -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Remove Payment Block -> Change Delivery Indicator,"A purchase order was created, two vendor invoices were processed with invoice receipts recorded, and a payment block was removed. The delivery indicator was then changed. Because additional deliveries are now expected beyond what was already processed, further goods receipts need to be recorded and the payment block re-addressed before the case can be settled. What events are needed?",Record Goods Receipt -> Remove Payment Block -> Clear Invoice
+161,Change Delivery Indicator,2,Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Change Delivery Indicator,"A purchase order was created, goods were received, a vendor invoice was created, the quantity was adjusted, goods were received again, a second vendor invoice was created, and the delivery indicator was changed. The delivery indicator change confirms the delivery is complete and the second invoice needs to be formally recorded for payment. What events are needed to finalize this case?",Record Invoice Receipt -> Clear Invoice
+162,Change Delivery Indicator,2,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Change Delivery Indicator,"A purchase order was created, a vendor invoice was created, goods were received, and the delivery indicator was changed. The delivery indicator change confirms the delivery completion status, and the vendor invoice that was created earlier now needs to be formally recorded as received in the system. What events are needed to bring this case to settlement?",Record Invoice Receipt -> Clear Invoice
+163,Change Delivery Indicator,2,Create Purchase Requisition Item -> Create Purchase Order Item -> Change Delivery Indicator,"A purchase order was created and the delivery indicator was immediately changed at the very start of the procurement process, before any goods were received or invoices created. No goods have been received in the system yet. What events are needed to progress this procurement case from this early stage to complete financial settlement?",Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Clear Invoice
+164,Change Delivery Indicator,2,Create Purchase Order Item -> Record Goods Receipt -> Change Price -> Change Quantity -> Change Delivery Indicator,"A purchase order was created, goods were received, the price was changed, the quantity was adjusted, and the delivery indicator was changed. The price and quantity corrections have been applied and the delivery indicator now reflects the final delivery status. The vendor invoice has not yet been created. What events are needed to complete this case?",Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Clear Invoice
+166,Change Delivery Indicator,2,Create Purchase Order Item -> Record Goods Receipt -> Change Quantity -> Change Delivery Indicator,"A purchase order was created, goods were received, the quantity was adjusted, and the delivery indicator was changed. The quantity adjustment after goods receipt means the received quantity differs from what was recorded. The delivery indicator change indicates the final delivery status has been updated. The goods records need to be corrected to reflect the adjusted quantity. What events are expected next?",Cancel Goods Receipt -> Record Goods Receipt
+168,Change Delivery Indicator,2,Create Purchase Requisition Item -> Create Purchase Order Item -> Change Price -> Record Goods Receipt -> Cancel Goods Receipt -> Change Delivery Indicator,"A purchase order was created, the price was changed, goods were received, and then the goods receipt was cancelled. The delivery indicator was then changed. With no valid goods receipt in the system and the delivery indicator updated, the vendor needs to submit a new invoice before the procurement case can advance to invoice processing. What events are needed to progress this case?",Vendor creates invoice -> Record Invoice Receipt
+169,Change Delivery Indicator,1,Create Purchase Order Item -> Delete Purchase Order Item -> Vendor creates invoice -> Vendor creates debit memo -> Reactivate Purchase Order Item -> Record Invoice Receipt -> Change Delivery Indicator,"A purchase order was created, deleted, and reactivated. A vendor invoice and debit memo were created, and an invoice receipt was recorded. The delivery indicator was then changed. The delivery indicator change combined with the earlier debit memo means the recorded invoice receipt is now invalid and inconsistent with the updated delivery status. The invoice receipt needs to be cancelled and the case re-settled. What events are needed?",Cancel Invoice Receipt -> Clear Invoice
+171,Change Delivery Indicator,2,Create Purchase Requisition Item -> Create Purchase Order Item -> Receive Order Confirmation -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Change Delivery Indicator,"A purchase order was created, an order confirmation was received, the quantity was adjusted, goods were received, a vendor invoice was created, and the delivery indicator was changed. The delivery indicator change indicates that the delivery is not yet complete and additional receipts are required. Multiple invoice cycles may be needed to fully process this order. What events are expected?",Record Invoice Receipt -> Change Delivery Indicator -> Record Goods Receipt -> Vendor creates invoice -> Remove Payment Block -> Record Invoice Receipt
+172,Change Delivery Indicator,4,Create Purchase Order Item -> Change Quantity -> Receive Order Confirmation -> Vendor creates invoice -> Record Goods Receipt -> Vendor creates invoice -> Change Quantity -> Change Delivery Indicator,"A purchase order was created with a quantity adjustment, an order confirmation was received, two vendor invoices were created, goods were received, the quantity was adjusted again, and the delivery indicator was changed. The repeated quantity adjustments and delivery indicator change indicate that the order quantity has been revised significantly and further processing is needed. A new corrected vendor invoice will need to be issued to replace the erroneous one. What events are needed to bring this case to settlement?",Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Remove Payment Block -> Clear Invoice
+173,Change Delivery Indicator,2,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Change Quantity -> Change Delivery Indicator -> Record Invoice Receipt -> Change Price -> Change Quantity -> Change Delivery Indicator,"A purchase order was created, goods were received, the quantity was adjusted, the delivery indicator was changed, an invoice receipt was recorded, the price and quantity were changed again, and the delivery indicator was changed a second time. The repeated corrections mean an additional goods receipt is needed to reflect the final quantity before the invoice can be settled. What events are needed?",Record Goods Receipt -> Remove Payment Block -> Clear Invoice
+174,Change Delivery Indicator,2,Create Purchase Order Item -> Change Price -> Record Goods Receipt -> Vendor creates invoice -> Change Delivery Indicator,"A purchase order was created, the price was changed, goods were received, a vendor invoice was created, and the delivery indicator was changed. The price change was applied before the vendor invoice was created, but the delivery indicator change has now updated the delivery status. The vendor invoice needs to be formally recorded and the case settled. What events are needed?",Record Invoice Receipt -> Clear Invoice
+175,Change Delivery Indicator,2,Create Purchase Requisition Item -> Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Change Delivery Indicator,"A purchase order was created, a vendor invoice was created, goods were received, and the delivery indicator was changed. The delivery indicator change confirms the delivery completion status, but the vendor invoice has not yet been formally recorded in the system. Additional deliveries may be expected. A new corrected vendor invoice will need to be issued to replace the erroneous one. What events are needed to process the outstanding invoice and complete the case?",Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Clear Invoice
+176,Change Delivery Indicator,2,Create Purchase Requisition Item -> Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Change Quantity -> Change Delivery Indicator,"A purchase order was created, a vendor invoice was created, goods were received, the quantity was adjusted, and the delivery indicator was changed. The quantity adjustment after goods receipt means the delivered quantity differs from the original order, and the delivery indicator change confirms the revised delivery scope. Further goods receipt may be needed before the invoice can be settled. What events are expected?",Record Goods Receipt -> Record Invoice Receipt -> Clear Invoice
+177,Change Delivery Indicator,4,Create Purchase Requisition Item -> Create Purchase Order Item -> Receive Order Confirmation -> Record Goods Receipt -> Change Delivery Indicator,"A purchase order was created, an order confirmation was received, goods were received, and the delivery indicator was changed. The delivery indicator change at this stage, before any vendor invoice was created, indicates that the delivery scope has been revised upward. Multiple vendor invoices and additional goods receipts may be needed to complete this order. What events are expected?",Vendor creates invoice -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Remove Payment Block -> Clear Invoice
+179,Change Delivery Indicator,1,Create Purchase Requisition Item -> Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Cancel Goods Receipt -> Record Goods Receipt -> Change Delivery Indicator,"A purchase order was created, a vendor invoice was created, goods were received, the goods receipt was cancelled, goods were re-received, and the delivery indicator was changed. The corrected goods receipt and updated delivery indicator have created a discrepancy between the original vendor invoice amount and the actual delivered amount. The vendor needs to issue a debit memo to adjust the invoice before it can be formally recorded and processed. What events are needed?",Vendor creates debit memo -> Record Invoice Receipt -> Remove Payment Block -> Cancel Invoice Receipt
+180,Change Price,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Change Price -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Change Price,"A purchase order was created with price and quantity adjustments. Goods were received, a vendor invoice was created, and the invoice receipt was recorded. The price was then changed again, creating a mismatch between the recorded invoice receipt and the updated purchase order price. This price discrepancy has triggered a payment block on the invoice. What events are needed to resolve the discrepancy and settle the case?",Remove Payment Block -> Clear Invoice
+181,Change Price,5,Create Purchase Order Item -> Change Approval for Purchase Order -> Release Purchase Order -> Change Approval for Purchase Order -> Change Price -> Release Purchase Order -> Change Price -> Change Approval for Purchase Order -> Vendor creates invoice -> Change Quantity -> Record Goods Receipt -> Release Purchase Order -> Change Approval for Purchase Order -> Release Purchase Order -> Change Price,"A purchase order went through an extended series of approval, release, and price change cycles before a vendor invoice was created, goods were received, and further approval cycles occurred. The price was changed again at the very end of this long process. The final price change means the purchase order price no longer matches what was invoiced and recorded. The approval cycle needs to complete and the invoice be formally recorded. What events are needed?",Change Approval for Purchase Order -> Release Purchase Order -> Change Approval for Purchase Order -> Record Invoice Receipt -> Clear Invoice
+183,Change Price,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Change Price,"A purchase order was created, a vendor invoice was issued, and goods were received. The purchase order price was then changed after the vendor invoice was already in the system. Because the vendor's invoice was created based on the old price, the invoice does not match the corrected purchase order price. What events are needed to formally record the invoice and settle the case?",Record Invoice Receipt -> Clear Invoice
+185,Change Price,2,Create Purchase Order Item -> Change Quantity -> Vendor creates invoice -> Record Goods Receipt -> Change Quantity -> Change Delivery Indicator -> Record Invoice Receipt -> Change Price,"A purchase order was created with quantity adjustments, a vendor invoice was created, goods were received, the quantity was adjusted again, the delivery indicator was changed, and an invoice receipt was recorded. The price was then changed, creating a mismatch between the recorded invoice receipt and the corrected purchase order price. This price discrepancy has triggered a payment block. What events are needed to resolve this?",Remove Payment Block -> Clear Invoice
+186,Change Price,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Change Price,"A purchase order was created, the quantity was adjusted, goods were received, a vendor invoice was created, and the price was then changed. The vendor invoice was created based on the original price before the correction was applied. Because the invoice price no longer matches the corrected purchase order price, the invoice cannot be processed until the records are aligned. What events are needed to complete this case?",Record Invoice Receipt -> Clear Invoice
+187,Change Price,4,Create Purchase Requisition Item -> Create Purchase Order Item -> Change Quantity -> Change Price,"A purchase order was created, the quantity was adjusted, and then the price was changed. No goods have been received and no vendor invoice has been formally processed yet. The purchase order is in an early stage with both quantity and price corrections already applied. What events are needed to progress this procurement case from this point to full completion?",Receive Order Confirmation -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt
+193,Change Price,4,Create Purchase Order Item -> Receive Order Confirmation -> Update Order Confirmation -> Vendor creates invoice -> Change Quantity -> Record Invoice Receipt -> Record Goods Receipt -> Change Price,"A purchase order was created, an order confirmation was received and updated, a vendor invoice was created, the quantity was adjusted, an invoice receipt was recorded, goods were received, and the price was then changed. The price change after invoice receipt recording has created a discrepancy between the recorded invoice and the corrected purchase order price, triggering a payment block. What events are needed to resolve this?",Remove Payment Block -> Clear Invoice
+194,Change Price,1,Create Purchase Order Item -> Change Quantity -> Vendor creates invoice -> Vendor creates debit memo -> Record Goods Receipt -> Record Invoice Receipt -> Change Price,"A purchase order was created, the quantity was adjusted, a vendor invoice and debit memo were created, goods were received, an invoice receipt was recorded, and the price was then changed. The combination of a debit memo and a subsequent price change has created multiple inconsistencies in the invoice records. What events are needed to correct this and settle the case?",Record Invoice Receipt -> Remove Payment Block -> Cancel Invoice Receipt -> Clear Invoice
+195,Change Price,0,Vendor creates invoice -> Create Purchase Order Item -> Change Price,"A vendor invoice was created before the purchase order was formally set up, and the price was then changed on the purchase order. The unusual sequencing and price change mean the vendor invoice price does not match the purchase order. Goods have not yet been received. What events are needed to complete this procurement case from this point?",Record Goods Receipt -> Record Invoice Receipt -> Clear Invoice
+196,Change Price,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Vendor creates invoice -> Change Price,"A purchase order was created, a vendor invoice was issued, and the price was then changed. The vendor invoice was created based on the original price, which no longer matches the corrected purchase order. Additionally, the ordered quantity has not been reconciled and goods receipt is still pending. What events are needed to correct the records and advance this case to completion?",Change Quantity -> Record Goods Receipt -> Record Invoice Receipt
+199,Change Price,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Vendor creates invoice -> Record Invoice Receipt -> Change Price,"A purchase order was created, a vendor invoice was created, an invoice receipt was recorded, and the price was then changed. The invoice receipt was recorded before the price correction was applied, meaning the recorded invoice amount does not match the corrected purchase order price. This mismatch has triggered a payment block. What events are needed to resolve this and settle the case?",Remove Payment Block -> Record Goods Receipt -> Clear Invoice
+202,Remove Payment Block,0,Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Remove Payment Block -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt,"A purchase order was created, goods were received, a vendor invoice was processed, and a payment block was removed. A second vendor invoice was then created, goods were received again, and a second invoice receipt was recorded. The second invoice has a payment block due to quantity discrepancies between the multiple goods receipts and invoices. What events are needed to achieve final financial settlement?",Remove Payment Block -> Clear Invoice
+205,Remove Payment Block,4,Create Purchase Order Item -> Receive Order Confirmation -> Change Quantity -> Record Invoice Receipt -> Vendor creates invoice -> Record Goods Receipt,"A purchase order was created, an order confirmation was received, the quantity was adjusted, an invoice receipt was recorded, a vendor invoice was created, and goods were received. The invoice has a payment block because the invoice receipt was recorded before the goods receipt in an unusual sequence. What events are needed to resolve the payment block and complete the case?",Remove Payment Block -> Clear Invoice
+213,Remove Payment Block,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Vendor creates invoice -> Change Quantity -> Record Goods Receipt -> Record Invoice Receipt,"A purchase order was created, a vendor invoice was created, the quantity was adjusted, goods were received, and the invoice receipt was recorded. The quantity adjustment after vendor invoice creation has created a discrepancy, triggering a payment block on the invoice. What events are needed to remove the block and complete the financial settlement?",Remove Payment Block -> Clear Invoice
+214,Remove Payment Block,5,Vendor creates invoice -> Vendor creates debit memo -> Create Purchase Order Item -> Record Goods Receipt -> Record Invoice Receipt -> Cancel Subsequent Invoice,"A vendor invoice and debit memo were created, a purchase order was formally set up, goods were received, an invoice receipt was recorded, and a subsequent invoice was cancelled. The remaining invoice has a payment block triggered by the debit memo and subsequent invoice cancellation. What events are needed to settle this case?",Remove Payment Block -> Clear Invoice
+215,Remove Payment Block,0,Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Record Goods Receipt,"A purchase order was created, goods were received, a vendor invoice was created, an invoice receipt was recorded, and goods were received again. The second goods receipt after invoice recording has created a quantity mismatch, triggering a payment block on the invoice. What events are needed to resolve the block and settle the case?",Remove Payment Block -> Clear Invoice
+216,Remove Payment Block,4,Create Purchase Order Item -> Receive Order Confirmation -> Vendor creates invoice -> Change Quantity -> Record Invoice Receipt -> Record Goods Receipt,"A purchase order was created, an order confirmation was received, a vendor invoice was created, the quantity was adjusted, an invoice receipt was recorded, and goods were received. The quantity adjustment and the sequence of invoice before goods receipt has triggered a payment block. The quantity and delivery indicator need to be corrected before the invoice can be cleared. What events are needed?",Remove Payment Block -> Change Quantity -> Change Delivery Indicator -> Clear Invoice
+217,Remove Payment Block,0,Create Purchase Order Item -> Record Goods Receipt -> Change Price -> Change Quantity -> Vendor creates invoice -> Record Invoice Receipt,"A purchase order was created, goods were received, the price was changed, the quantity was adjusted, a vendor invoice was created, and the invoice receipt was recorded. The price and quantity changes have created discrepancies with the vendor invoice, triggering a payment block. What events are needed to resolve the block and settle the case?",Remove Payment Block -> Clear Invoice
+219,Remove Payment Block,1,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Vendor creates debit memo -> Cancel Invoice Receipt,"A purchase order was created, goods were received, an invoice receipt was recorded, a debit memo was issued, and the invoice receipt was cancelled. The debit memo invalidated the invoice and the cancelled receipt has triggered a payment block. A new invoice receipt needs to be recorded after the block is resolved. What events are needed?",Remove Payment Block -> Record Invoice Receipt -> Clear Invoice
+222,Remove Payment Block,0,Create Purchase Order Item -> Vendor creates invoice -> Record Invoice Receipt -> Block Purchase Order Item -> Reactivate Purchase Order Item -> Record Goods Receipt,"A purchase order was created, an invoice receipt was recorded early in the process, the purchase order was blocked and reactivated, and goods were received. The early invoice receipt and blocking cycle have triggered a payment block on the invoice. What events are needed to settle this case?",Remove Payment Block -> Clear Invoice
+223,Remove Payment Block,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Record Goods Receipt -> Cancel Goods Receipt -> Vendor creates invoice -> Change Price -> Change Quantity -> Record Invoice Receipt,"A purchase order was created, goods were received, the goods receipt was cancelled, a vendor invoice was created, the price and quantity were changed, and the invoice receipt was recorded. The price and quantity adjustments have created discrepancies that triggered a payment block. What events are needed to resolve the block and complete the settlement?",Remove Payment Block -> Clear Invoice
+224,Remove Payment Block,1,Create Purchase Order Item -> Record Goods Receipt -> Change Delivery Indicator -> Vendor creates invoice -> Record Invoice Receipt -> Vendor creates debit memo -> Cancel Invoice Receipt,"A purchase order was created, goods were received, the delivery indicator was changed, a vendor invoice was created, an invoice receipt was recorded, a debit memo was issued, and the invoice receipt was cancelled. The combination of delivery indicator change, debit memo, and cancelled invoice receipt has triggered a payment block. What events are needed to resolve this?",Remove Payment Block -> Clear Invoice
+226,Remove Payment Block,0,Create Purchase Order Item -> Delete Purchase Order Item -> Reactivate Purchase Order Item -> Change Price -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt,"A purchase order was created, deleted and reactivated, the price was changed, goods were received, a vendor invoice was created, and the invoice receipt was recorded. The price change and deletion/reactivation cycle have triggered a payment block on the invoice. What events are needed to settle this case?",Remove Payment Block -> Clear Invoice
+231,Remove Payment Block,5,Create Purchase Requisition Item -> Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Cancel Subsequent Invoice,"A purchase order was created, goods were received, a vendor invoice was created, the invoice receipt was recorded, and a subsequent invoice was cancelled. The subsequent invoice cancellation has triggered a payment block on the remaining invoice balance. The vendor needs to issue an adjustment and the invoice needs to be settled. What events are needed?",Remove Payment Block -> Vendor creates debit memo -> Clear Invoice
+235,Remove Payment Block,4,Create Purchase Order Item -> Receive Order Confirmation -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Record Subsequent Invoice,"A purchase order was created, an order confirmation was received, goods were received, a vendor invoice was created, an invoice receipt was recorded, and a subsequent invoice was recorded. The subsequent invoice has triggered a payment block on the total invoice amount. What events are needed to resolve the block and settle the case?",Remove Payment Block -> Clear Invoice
+236,Remove Payment Block,2,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Vendor creates invoice -> Change Quantity -> Change Delivery Indicator -> Record Goods Receipt -> Record Invoice Receipt,"A purchase order was created, goods were received, two vendor invoices were created, the quantity and delivery indicator were adjusted, goods were received again, and an invoice receipt was recorded. The quantity and delivery indicator adjustments have triggered a payment block, and an additional invoice receipt may be needed. What events are needed to settle this case?",Remove Payment Block -> Record Invoice Receipt -> Clear Invoice
+243,Remove Payment Block,0,Create Purchase Order Item -> Change Price -> Vendor creates invoice -> Record Goods Receipt -> Cancel Goods Receipt -> Record Invoice Receipt -> Record Goods Receipt,"A purchase order was created, the price was changed, a vendor invoice was created, goods were received, the goods receipt was cancelled, an invoice receipt was recorded, and goods were received again. The goods receipt cancellation and price change have triggered a payment block on the invoice. What events are needed to remove the block and complete the settlement?",Remove Payment Block -> Clear Invoice
+244,Remove Payment Block,1,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Vendor creates debit memo -> Change Quantity -> Record Invoice Receipt -> Cancel Invoice Receipt,"A purchase order was created, goods were received, a vendor invoice and debit memo were issued, the quantity was adjusted, an invoice receipt was recorded, and the invoice receipt was cancelled. The debit memo and quantity adjustment have triggered a payment block, and the cancelled invoice receipt leaves no valid record. What events are needed to settle this case?",Remove Payment Block -> Clear Invoice
+248,Remove Payment Block,5,Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Vendor creates debit memo -> Record Invoice Receipt -> Cancel Subsequent Invoice,"A purchase order was created, goods were received, a vendor invoice and debit memo were issued, an invoice receipt was recorded, and a subsequent invoice was cancelled. The debit memo and subsequent invoice cancellation have triggered a payment block. What events are needed to resolve the block and bring the case to settlement?",Remove Payment Block -> Clear Invoice
+250,Remove Payment Block,2,Create Purchase Order Item -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Change Quantity -> Change Delivery Indicator -> Record Goods Receipt,"A purchase order was created, the quantity was adjusted, goods were received, a vendor invoice was created, the invoice receipt was recorded, the quantity was adjusted again, the delivery indicator was changed, and goods were received again. The second quantity adjustment and delivery indicator change have triggered a payment block. The delivery indicator needs further correction. What events are needed?",Remove Payment Block -> Change Delivery Indicator -> Clear Invoice
+253,Remove Payment Block,0,Create Purchase Order Item -> Delete Purchase Order Item -> Reactivate Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt,"A purchase order was created, deleted and reactivated, goods were received, a vendor invoice was created, and the invoice receipt was recorded. The deletion and reactivation cycle has caused a payment block on the invoice. What events are needed to remove the block and complete the settlement?",Remove Payment Block -> Clear Invoice
+254,Remove Payment Block,0,Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Vendor creates invoice -> Record Goods Receipt,"A purchase order was created, goods were received, a vendor invoice was created, an invoice receipt was recorded, a second vendor invoice was created, and goods were received again. The second goods receipt after additional invoicing has triggered a payment block, and the second invoice receipt needs to be processed. What events are needed?",Remove Payment Block -> Record Invoice Receipt -> Clear Invoice
+255,Remove Payment Block,0,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Record Goods Receipt -> Remove Payment Block -> Record Invoice Receipt,"A purchase order was created, goods were received, two vendor invoices were created with an invoice receipt recorded, goods were received again, a payment block was removed, and another invoice receipt was recorded. The latest invoice receipt has a payment block due to the multiple invoice and goods receipt cycles. What events are needed to achieve final settlement?",Remove Payment Block -> Clear Invoice
+256,Remove Payment Block,0,Create Purchase Order Item -> Record Goods Receipt -> Cancel Goods Receipt -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Change Price,"A purchase order was created, goods were received, the goods receipt was cancelled and goods were re-received, a vendor invoice was created, an invoice receipt was recorded, and the price was changed. The price change after invoice receipt recording has created a discrepancy that triggered a payment block. What events are needed to settle this case?",Remove Payment Block -> Clear Invoice
+257,Remove Payment Block,0,Create Purchase Order Item -> Change Storage Location -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt,"A purchase order was created with a storage location change, goods were received, a vendor invoice was created, and the invoice receipt was recorded. The storage location change has triggered a payment block on the invoice due to a configuration discrepancy. What events are needed to remove the block and complete the settlement?",Remove Payment Block -> Clear Invoice
+258,Remove Payment Block,0,Create Purchase Order Item -> Change Quantity -> Vendor creates invoice -> Record Invoice Receipt -> Record Goods Receipt,"A purchase order was created, the quantity was adjusted, a vendor invoice was created, an invoice receipt was recorded, and goods were received. The quantity adjustment and the sequence of invoice before goods receipt have triggered a payment block. The quantity needs further correction before the invoice can be fully cleared. What events are needed?",Remove Payment Block -> Change Quantity -> Clear Invoice
+259,Remove Payment Block,0,Create Purchase Order Item -> Change Quantity -> Vendor creates invoice -> Record Invoice Receipt -> Record Goods Receipt -> Cancel Goods Receipt -> Record Goods Receipt,"A purchase order was created, the quantity was adjusted, a vendor invoice was created, an invoice receipt was recorded, goods were received, the goods receipt was cancelled, and goods were re-received. The repeated goods receipt corrections have triggered a payment block. What events are needed to remove the block and settle the case?",Remove Payment Block -> Clear Invoice
+263,Remove Payment Block,0,Create Purchase Order Item -> Vendor creates invoice -> Record Invoice Receipt -> Change Quantity -> Record Goods Receipt,"A purchase order was created, a vendor invoice was created, an invoice receipt was recorded, the quantity was adjusted, and goods were received. The quantity adjustment after invoice receipt recording has created a discrepancy that triggered a payment block. The quantity needs further correction before the invoice can be cleared. What events are needed?",Remove Payment Block -> Change Quantity -> Clear Invoice
+264,Remove Payment Block,2,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Change Price -> Change Quantity -> Change Delivery Indicator -> Record Goods Receipt -> Record Invoice Receipt,"A purchase order was created, goods were received, the price and quantity were changed, the delivery indicator was changed, goods were received again, and the invoice receipt was recorded. The multiple adjustments have triggered a payment block. What events are needed to remove the block and complete the settlement?",Remove Payment Block -> Clear Invoice
+266,Remove Payment Block,0,Create Purchase Order Item -> Vendor creates invoice -> Record Invoice Receipt -> Record Goods Receipt -> Change Quantity -> Change Price,"A purchase order was created, a vendor invoice was created, an invoice receipt was recorded, goods were received, the quantity was adjusted, and the price was changed. The quantity and price adjustments after invoice processing have triggered a payment block. What events are needed to resolve the discrepancies and settle the case?",Remove Payment Block -> Clear Invoice
+267,Remove Payment Block,2,Create Purchase Order Item -> Record Goods Receipt -> Cancel Goods Receipt -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Change Quantity,"A purchase order was created, goods were received, the goods receipt was cancelled and goods were re-received, a vendor invoice was created, an invoice receipt was recorded, and the quantity was adjusted. The quantity adjustment after invoice recording has triggered a payment block, and the delivery indicator needs to be updated. What events are needed?",Remove Payment Block -> Change Delivery Indicator -> Clear Invoice
+269,Remove Payment Block,0,Create Purchase Order Item -> Change Approval for Purchase Order -> Vendor creates invoice -> Record Invoice Receipt -> Record Goods Receipt -> Change Price,"A purchase order was created with an approval step, a vendor invoice was created, an invoice receipt was recorded, goods were received, and the price was changed. The price change after invoice processing has created a discrepancy that triggered a payment block. What events are needed to resolve the block and settle the case?",Remove Payment Block -> Clear Invoice
+271,Remove Payment Block,0,Create Purchase Order Item -> Change Storage Location -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt,"A purchase order was created with a storage location change, goods were received, a vendor invoice was created, and the invoice receipt was recorded. A payment block has been triggered on the invoice. What events are needed to remove the block and complete the financial settlement?",Remove Payment Block -> Clear Invoice
+273,Remove Payment Block,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Vendor creates invoice -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt,"A purchase order was created, a vendor invoice was created, the quantity was adjusted, goods were received, a second vendor invoice was created, goods were received again, and the invoice receipt was recorded. The multiple goods receipts and quantity adjustment have triggered a payment block. What events are needed to settle this case?",Remove Payment Block -> Clear Invoice
+274,Remove Payment Block,1,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Vendor creates invoice -> Vendor creates debit memo -> Change Price -> Record Invoice Receipt -> Cancel Invoice Receipt,"A purchase order was created, goods were received, two vendor invoices were created with a debit memo, the price was changed, an invoice receipt was recorded, and the invoice receipt was cancelled. The combination of debit memo, price change, and cancelled invoice receipt has triggered a payment block. What events are needed to settle this case?",Remove Payment Block -> Clear Invoice
+278,Remove Payment Block,0,Create Purchase Order Item -> Change Approval for Purchase Order -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Change Price,"A purchase order was created with an approval step, the quantity was adjusted, goods were received, a vendor invoice was created, an invoice receipt was recorded, and the price was changed. The price change after invoice processing has triggered a payment block. What events are needed to resolve the block and complete the settlement?",Remove Payment Block -> Clear Invoice
+279,Remove Payment Block,4,Create Purchase Order Item -> Receive Order Confirmation -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt,"A purchase order was created, an order confirmation was received, goods were received, a vendor invoice was created, and the invoice receipt was recorded. The invoice has a payment block triggered by a discrepancy between the purchase order and the invoice. What events are needed to remove the block and bring this case to final settlement?",Remove Payment Block -> Clear Invoice
+280,Change Quantity,4,Create Purchase Requisition Item -> Create Purchase Order Item -> Receive Order Confirmation -> Record Goods Receipt,"A purchase order was created and an order confirmation was received from the vendor.
+Goods were received and recorded.
+
+Upon reviewing the received goods against the order confirmation,
+it was identified that the quantity physically delivered
+does not match the quantity specified in the purchase order.
+The purchase order quantity needs to be corrected
+to reflect the actual delivered amount.
+
+What events are expected to occur next?",Change Quantity -> Record Goods Receipt
+281,Change Quantity,0,Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice,"A purchase order was created and goods were received.
+The vendor has submitted an invoice.
+
+During invoice verification, it was identified that the invoiced quantity
+matches the received quantity, but both differ from
+the quantity currently specified in the purchase order.
+Because of this quantity discrepancy between the purchase order and the invoice,
+the invoice cannot be processed in its current state.
+
+What events are expected to occur next?",Change Quantity -> Record Invoice Receipt -> Clear Invoice
+282,Change Quantity,1,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Vendor creates debit memo -> Cancel Invoice Receipt -> Remove Payment Block,"A purchase order was created and goods were received.
+An invoice receipt was recorded, a debit memo was issued,
+the invoice receipt was cancelled, and a payment block had already been resolved.
+
+After this correction cycle, the quantity on the purchase order
+still does not reflect the actual delivered and invoiced amount.
+The quantity needs to be finalized before the invoice can be cleared for payment.
+
+What events are expected to occur next?",Change Quantity -> Clear Invoice
+283,Change Quantity,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Delete Purchase Order Item -> Reactivate Purchase Order Item -> Change Price -> Change Quantity -> Vendor creates invoice -> Record Goods Receipt -> Change Price,"A purchase order was created, deleted, and reactivated.
+The unit price and ordered quantity were adjusted.
+A vendor invoice was submitted and goods were received.
+The price was changed again.
+
+After all these corrections, the quantity on the purchase order
+still needs to be finalized to match the actual delivery.
+The vendor invoice has not yet been formally recorded as an invoice receipt.
+
+What events are expected to occur next?",Change Quantity -> Record Invoice Receipt -> Clear Invoice
+285,Change Quantity,2,Create Purchase Requisition Item -> Create Purchase Order Item -> Vendor creates invoice -> Change Quantity -> Record Goods Receipt,"A purchase order was created and a vendor invoice was submitted.
+The ordered quantity was adjusted.
+Goods were received and recorded.
+
+The quantity adjustment before goods receipt means
+the purchase order quantity has been revised.
+However, the delivery completion status has not yet been updated
+to reflect whether the full revised quantity has been delivered.
+The invoice has not yet been formally recorded.
+
+What events are expected to occur next?",Change Quantity -> Change Delivery Indicator -> Record Invoice Receipt -> Remove Payment Block
+289,Change Quantity,0,Create Purchase Order Item -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice,"A purchase order was created and the ordered quantity was adjusted.
+Goods were received and a vendor invoice was submitted.
+
+The quantity was adjusted before goods receipt,
+meaning the purchase order quantity reflects a revised amount.
+The vendor invoice has been submitted but not yet formally recorded.
+Additional goods receipt may be needed to cover the full revised quantity.
+
+What events are expected to occur next to complete this case?",Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Clear Invoice
+291,Change Quantity,0,Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Change Quantity -> Record Goods Receipt,"A purchase order was created and goods were received.
+A vendor invoice was submitted and the ordered quantity was adjusted.
+Goods were received again after the quantity adjustment.
+
+The second goods receipt after quantity adjustment means
+the total delivered quantity may need further reconciliation.
+A further quantity correction and vendor invoice processing
+may be needed before the case can be settled.
+
+What events are expected to occur next?",Change Quantity -> Vendor creates invoice -> Record Invoice Receipt -> Remove Payment Block -> Clear Invoice
+292,Change Quantity,2,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Cancel Goods Receipt -> Record Goods Receipt -> Change Delivery Indicator -> Change Price,"A purchase order was created and goods were received.
+The goods receipt was cancelled and goods were re-received.
+The delivery indicator was updated and the price was changed.
+
+After these corrections, the quantity on the purchase order
+does not yet reflect the final delivered amount.
+The vendor invoice has not yet been formally recorded as an invoice receipt.
+
+What events are expected to occur next?",Change Quantity -> Record Invoice Receipt -> Clear Invoice
+293,Change Quantity,2,Create Purchase Order Item -> Vendor creates invoice -> Record Invoice Receipt -> Record Goods Receipt -> Remove Payment Block,"A purchase order was created and a vendor invoice was submitted.
+The invoice receipt was recorded and goods were received.
+A payment block had already been resolved earlier in the process.
+
+After the payment block was resolved, it was identified that
+the quantity on the purchase order does not match the delivered quantity.
+The delivery completion status needs to be updated,
+and additional goods may need to be received to cover the full order quantity.
+
+What events are expected to occur next?",Change Quantity -> Change Delivery Indicator -> Record Goods Receipt -> Clear Invoice
+296,Change Quantity,0,Create Purchase Order Item -> Block Purchase Order Item -> Vendor creates invoice -> Reactivate Purchase Order Item -> Record Goods Receipt,"A purchase order was created, blocked, and reactivated.
+A vendor invoice was submitted and goods were received.
+
+During post-processing review, it was identified that
+the quantity received does not match the purchase order quantity.
+The quantity discrepancy means the purchase order needs to be corrected
+before the invoice can be verified and processed for payment.
+
+What events are expected to occur next?",Change Quantity -> Block Purchase Order Item -> Reactivate Purchase Order Item -> Record Invoice Receipt
+297,Change Quantity,5,Create Purchase Order Item -> Change Approval for Purchase Order -> Release Purchase Order -> Change Approval for Purchase Order -> Change Price -> Release Purchase Order -> Change Price -> Change Approval for Purchase Order -> Vendor creates invoice,"A purchase order went through an extended approval and release process
+with multiple price adjustments.
+A vendor invoice was submitted.
+
+The purchase order quantity has not yet been finalized.
+During review, it was identified that the quantity needs to be confirmed
+before goods can be received and the invoice processed.
+The approval process will also need to be completed
+after the quantity and price are finalized.
+
+What events are expected to occur next to complete this procurement case?",Change Quantity -> Change Price -> Record Goods Receipt -> Record Invoice Receipt -> Release Purchase Order -> Change Approval for Purchase Order -> Release Purchase Order -> Change Price -> Change Approval for Purchase Order -> Release Purchase Order -> Change Approval for Purchase Order -> Clear Invoice
+298,Change Quantity,2,Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Cancel Goods Receipt -> Record Goods Receipt -> Change Price,"A purchase order was created and goods were received.
+A vendor invoice was processed and the invoice receipt was recorded.
+The goods receipt was then cancelled and goods were re-received.
+The unit price was changed.
+
+After all these corrections, the quantity on the purchase order
+does not match the re-received goods amount.
+The delivery completion status needs to be updated
+and the payment block from the price discrepancy resolved.
+
+What events are expected to occur next?",Change Quantity -> Change Delivery Indicator -> Record Goods Receipt -> Remove Payment Block -> Clear Invoice
+299,Change Quantity,0,Create Purchase Order Item -> Vendor creates invoice -> Record Invoice Receipt -> Record Goods Receipt -> Remove Payment Block -> Vendor creates invoice,"A purchase order was created and a vendor invoice was submitted.
+The invoice receipt was recorded and goods were received.
+A payment block had already been resolved earlier in the process.
+A second vendor invoice was then submitted.
+
+After the second invoice submission, it was identified that
+the quantity on the purchase order does not match
+what has been delivered and invoiced.
+The quantity needs to be corrected and the second invoice processed.
+
+What events are expected to occur next?",Change Quantity -> Record Goods Receipt -> Record Invoice Receipt -> Clear Invoice
+300,Change Quantity,2,Create Purchase Requisition Item -> Create Purchase Order Item -> Change Quantity -> Change Price -> Record Goods Receipt,"A purchase order was created and the ordered quantity and price were adjusted.
+Goods were received and recorded.
+
+After goods receipt, it was identified that
+the delivered quantity does not fully match the corrected purchase order quantity.
+The delivery completion status needs to be confirmed
+and the vendor invoice submitted and processed.
+
+What events are expected to occur next?",Change Quantity -> Change Delivery Indicator -> Vendor creates invoice -> Record Invoice Receipt
+301,Change Quantity,4,Create Purchase Order Item -> Receive Order Confirmation -> Vendor creates invoice -> Record Goods Receipt,"A purchase order was created and an order confirmation was received.
+A vendor invoice was submitted and goods were received.
+
+During invoice verification, it was identified that
+the invoiced quantity and the received quantity match each other,
+but both differ from the quantity currently specified in the purchase order.
+Because of this quantity discrepancy, the invoice cannot be processed
+in its current state and the delivery status needs to be updated.
+
+What events are expected to occur next?",Change Quantity -> Change Delivery Indicator -> Record Invoice Receipt -> Clear Invoice
+303,Change Quantity,2,Create Purchase Requisition Item -> Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt,"A purchase order was created and goods were received.
+A vendor invoice was submitted and the invoice receipt was recorded.
+
+Upon reviewing the records, it was identified that
+the quantity received and invoiced does not match
+the quantity currently specified in the purchase order.
+Because of this discrepancy, the purchase order quantity needs to be corrected
+and additional goods may need to be received before the case can be closed.
+
+What events are expected to occur next?",Change Quantity -> Change Delivery Indicator -> Record Goods Receipt
+305,Change Quantity,4,Create Purchase Order Item -> Receive Order Confirmation -> Record Goods Receipt -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice,"A purchase order was created and an order confirmation was received.
+Goods were received and the quantity was adjusted.
+Goods were received again and a vendor invoice was submitted.
+
+The quantity adjustment between the two goods receipts means
+the total received quantity has been revised.
+The delivery completion status needs to be updated
+and the invoice formally processed.
+
+What events are expected to occur next?",Change Quantity -> Change Delivery Indicator -> Record Invoice Receipt -> Clear Invoice
+306,Change Quantity,2,Create Purchase Order Item -> Change Quantity -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Remove Payment Block,"A purchase order was created and the ordered quantity was adjusted.
+A vendor invoice was submitted, goods were received,
+the invoice receipt was recorded, and a payment block was resolved.
+
+After the payment block was resolved, it was identified that
+the quantity adjustment has left the delivery completion status inconsistent.
+The delivery indicator needs to be updated to reflect the final delivery scope
+before the invoice can be cleared for payment.
+
+What events are expected to occur next?",Change Quantity -> Change Delivery Indicator -> Clear Invoice
+309,Change Quantity,0,Create Purchase Order Item -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Cancel Goods Receipt -> Record Goods Receipt -> Record Invoice Receipt,"A purchase order was created and the ordered quantity was adjusted.
+Goods were received, a vendor invoice was submitted,
+the goods receipt was cancelled, and goods were re-received.
+The invoice receipt was then recorded.
+
+After the re-receipt, it was identified that
+the quantity currently specified in the purchase order
+does not match the total quantity that has been received and invoiced.
+The purchase order quantity needs to be corrected
+before the invoice can be cleared for payment.
+
+What events are expected to occur next?",Change Quantity -> Clear Invoice
+311,Change Quantity,0,Create Purchase Order Item -> Change Storage Location -> Change Price,"A purchase order was created with a storage location specification
+and the unit price was adjusted.
+
+Upon reviewing the purchase order, it was identified that
+the ordered quantity has not yet been specified correctly.
+The quantity needs to be confirmed before goods can be received.
+
+What events are expected to occur next?",Change Quantity -> Record Goods Receipt
+312,Change Quantity,2,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Change Delivery Indicator -> Change Quantity -> Record Goods Receipt,"A purchase order was created and a vendor invoice was submitted.
+Goods were received, the delivery indicator was updated,
+the quantity was adjusted, and goods were received again.
+
+After the second goods receipt, it was identified that
+the quantity adjustment has changed the total expected delivery amount.
+The invoice needs to be formally processed based on the corrected quantity.
+
+What events are expected to occur next?",Change Quantity -> Record Invoice Receipt -> Clear Invoice
+313,Change Quantity,2,Create Purchase Order Item -> Change Quantity -> Vendor creates invoice -> Record Goods Receipt,"A purchase order was created and the ordered quantity was adjusted.
+A vendor invoice was submitted and goods were received.
+
+The quantity adjustment was applied before goods receipt,
+meaning the received amount should match the revised quantity.
+However, the delivery completion status needs to be updated
+and the invoice formally recorded.
+A payment block may be triggered due to the quantity adjustment.
+
+What events are expected to occur next?",Change Quantity -> Change Delivery Indicator -> Record Invoice Receipt -> Remove Payment Block -> Clear Invoice
+314,Change Quantity,4,Create Purchase Requisition Item -> Create Purchase Order Item -> Receive Order Confirmation -> Vendor creates invoice,"A purchase order was created and an order confirmation was received.
+A vendor invoice was submitted.
+
+Upon reviewing the order confirmation against the purchase order,
+it was identified that the confirmed quantity from the vendor
+differs from the quantity specified in the purchase order.
+The quantity discrepancy needs to be resolved before goods can be received
+and the invoice formally processed.
+
+What events are expected to occur next?",Change Quantity -> Record Goods Receipt -> Record Invoice Receipt
+316,Change Quantity,5,Create Purchase Order Item -> Change Approval for Purchase Order -> Release Purchase Order -> Change Approval for Purchase Order -> Change Price -> Release Purchase Order -> Change Price -> Change Approval for Purchase Order -> Release Purchase Order -> Change Approval for Purchase Order,"A purchase order went through an extensive approval and release process
+with multiple price adjustments.
+The purchase order is currently in an approval cycle.
+
+The purchase order quantity has not yet been finalized.
+During review, it was identified that the quantity needs to be confirmed
+before the vendor can submit an invoice and goods can be received.
+The approval and release process will need to be completed
+after all terms are finalized.
+
+What events are expected to occur next to complete this procurement case?",Change Quantity -> Vendor creates invoice -> Change Quantity -> Record Goods Receipt -> Record Invoice Receipt -> Change Approval for Purchase Order -> Release Purchase Order -> Change Approval for Purchase Order -> Clear Invoice
+317,Change Quantity,2,Create Purchase Requisition Item -> Create Purchase Order Item -> Delete Purchase Order Item -> Vendor creates invoice -> Reactivate Purchase Order Item -> Change Quantity -> Vendor creates invoice,"A purchase order was created, deleted, and reactivated.
+Two vendor invoices were submitted and the quantity was adjusted.
+
+After the quantity adjustment, it was identified that
+the delivered quantity does not match the corrected purchase order quantity.
+The delivery completion status needs to be updated
+and the invoice formally processed based on the corrected quantity.
+
+What events are expected to occur next?",Change Quantity -> Record Goods Receipt -> Change Delivery Indicator -> Record Invoice Receipt -> Remove Payment Block
+318,Change Quantity,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Change Quantity -> Vendor creates invoice,"A purchase order was created and the ordered quantity was adjusted.
+A vendor invoice was submitted.
+
+The quantity adjustment was applied before the vendor invoice was submitted,
+so the invoice should reflect the revised quantity.
+No goods have been received in the system yet.
+Goods must be received based on the corrected quantity
+before the invoice can be formally processed.
+
+What events are expected to occur next to complete this case?",Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Clear Invoice
+321,Change Quantity,4,Create Purchase Requisition Item -> Create Purchase Order Item -> Receive Order Confirmation -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice,"A purchase order was created and an order confirmation was received.
+The ordered quantity was adjusted and goods were received.
+A vendor invoice was submitted.
+
+The quantity adjustment after order confirmation
+means the purchase order quantity has been revised.
+Additional goods receipt may be needed to cover the full revised quantity
+before the invoice can be formally processed and settled.
+
+What events are expected to occur next?",Change Quantity -> Record Goods Receipt -> Record Invoice Receipt -> Clear Invoice
+322,Change Quantity,0,Create Purchase Order Item -> Change Quantity -> Vendor creates invoice -> Record Invoice Receipt -> Remove Payment Block -> Record Goods Receipt,"A purchase order was created and the ordered quantity was adjusted.
+A vendor invoice was submitted, the invoice receipt was recorded,
+a payment block was resolved, and goods were received.
+
+After goods receipt, it was identified that
+the quantity needs further adjustment to match
+the total amount received and invoiced.
+Additional vendor invoice submission and goods receipt cycles may be needed.
+
+What events are expected to occur next?",Change Quantity -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Remove Payment Block -> Clear Invoice
+324,Change Quantity,0,Create Purchase Order Item -> Change Price -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Block Purchase Order Item -> Reactivate Purchase Order Item,"A purchase order was created and the unit price was changed.
+A vendor invoice was submitted, goods were received,
+and the invoice receipt was recorded.
+The purchase order was then blocked and reactivated.
+
+During post-processing review, it was identified that
+the quantity on the purchase order does not match
+what was delivered and invoiced.
+The quantity discrepancy and the blocking cycle have triggered a payment block.
+
+What events are expected to occur next?",Change Quantity -> Remove Payment Block -> Clear Invoice
+328,Change Quantity,2,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Vendor creates invoice,"A purchase order was created and a vendor invoice was submitted.
+Goods were received and the invoice receipt was recorded.
+A second vendor invoice was then submitted.
+
+The second invoice indicates that additional goods or services
+are being invoiced beyond what was originally specified.
+The quantity on the purchase order needs to be updated
+to reflect the revised total delivery scope,
+and the additional delivery needs to be received and invoiced.
+
+What events are expected to occur next?",Change Quantity -> Change Delivery Indicator -> Change Quantity -> Record Goods Receipt -> Record Invoice Receipt -> Clear Invoice
+330,Change Price,3,Create Purchase Order Item -> Record Goods Receipt -> Record Service Entry Sheet,"A purchase order was created, goods were received, and a service entry sheet was recorded. Upon review, it was discovered that the price in the purchase order does not match the agreed contract price. The price discrepancy needs to be corrected, but because the goods and service records have already been created based on the wrong price, some records may need to be revised as well. What events are expected next?",Change Price -> Cancel Goods Receipt -> Delete Purchase Order Item
+331,Change Price,0,Create Purchase Order Item -> Change Approval for Purchase Order -> Record Goods Receipt -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt,"A purchase order was created with an approval step, goods were received twice, a vendor invoice was created, and the invoice receipt was recorded. The invoice has a payment block because the invoiced price does not match the agreed purchase order price. The price needs to be corrected before the payment block can be removed and the invoice settled. What events are needed?",Change Price -> Remove Payment Block -> Clear Invoice
+332,Change Price,4,Create Purchase Requisition Item -> Create Purchase Order Item -> Receive Order Confirmation,"A purchase order was created and an order confirmation was received from the vendor. Upon reviewing the order confirmation, it was found that the confirmed price and quantity differ from what was originally agreed in the purchase order. The purchase order terms need to be updated before goods can be received. What events are expected next?",Change Price -> Change Quantity -> Record Goods Receipt
+333,Change Price,5,Create Purchase Requisition Item -> Release Purchase Requisition -> Create Purchase Order Item,"A purchase requisition was created, released, and a purchase order was created from it. Upon reviewing the purchase order, it was found that the unit price does not match the agreed contract terms. The price needs to be corrected before the procurement process can advance to goods receipt. What events are expected next?",Change Price -> Record Goods Receipt
+334,Change Price,0,Create Purchase Order Item -> Change Price -> Change Quantity -> Record Goods Receipt,"A purchase order was created, the price was changed, the quantity was adjusted, and goods were received. The vendor has not yet created an invoice. During the goods receipt process, it was identified that the current purchase order price still does not match the actual agreed price. A further price correction is needed before invoicing can proceed. What events are needed to complete this case?",Change Price -> Vendor creates invoice -> Record Invoice Receipt -> Clear Invoice
+337,Change Price,1,Create Purchase Order Item -> Vendor creates debit memo -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Cancel Invoice Receipt -> Record Invoice Receipt,"A purchase order was created, a debit memo was issued early, a vendor invoice was created, goods were received, an invoice receipt was recorded, the invoice receipt was cancelled, and a new invoice receipt was recorded. Upon reviewing the records, it was found that the price does not match the agreed amount, which has triggered a payment block. What events are needed to correct the price and settle the case?",Change Price -> Remove Payment Block -> Clear Invoice
+339,Change Price,0,Create Purchase Order Item -> Change Quantity -> Vendor creates invoice,"A purchase order was created, the quantity was adjusted, and a vendor invoice was created. Upon reviewing the vendor invoice, it was found that the invoiced price does not match the agreed purchase order price. The price discrepancy needs to be corrected before goods can be received and the invoice processed. What events are needed to complete this case?",Change Price -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt
+340,Change Price,1,Create Purchase Order Item -> Record Goods Receipt -> Vendor creates invoice -> Vendor creates debit memo -> Record Invoice Receipt,"A purchase order was created, goods were received, a vendor invoice was created, a debit memo was issued, and an invoice receipt was recorded. The debit memo indicates that the original invoice price was incorrect. The price needs to be corrected and the invoice records adjusted accordingly before the case can be settled. What events are needed?",Change Price -> Cancel Invoice Receipt -> Record Invoice Receipt -> Remove Payment Block -> Clear Invoice
+341,Change Price,2,Create Purchase Requisition Item -> Create Purchase Order Item -> Record Goods Receipt -> Cancel Goods Receipt -> Delete Purchase Order Item -> Reactivate Purchase Order Item,"A purchase order was created, goods were received, the goods receipt was cancelled, and the purchase order item was deleted and then reactivated. During this correction process, it was identified that the price in the reactivated purchase order does not match the agreed terms and the delivery scope needs to be clarified. What events are expected next to advance this corrected procurement case?",Change Price -> Change Delivery Indicator -> Record Goods Receipt
+342,Change Price,0,Create Purchase Requisition Item -> Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt -> Change Price -> Remove Payment Block,"A purchase order was created, a vendor invoice was created, goods were received, an invoice receipt was recorded, the price was changed, and a payment block had already been resolved earlier in the process. Despite removing the payment block, it was found that the price correction applied was not yet fully settled. A further price correction is needed to close the case. What event is expected next?",Change Price -> Clear Invoice
+344,Change Price,4,Create Purchase Order Item -> Receive Order Confirmation -> Vendor creates invoice -> Record Goods Receipt -> Record Invoice Receipt,"A purchase order was created, an order confirmation was received, a vendor invoice was created, goods were received, and the invoice receipt was recorded. Upon reviewing the invoice receipt against the purchase order, it was found that the invoiced price does not match the agreed amount, triggering a payment block. What events are needed to correct the price and settle the case?",Change Price -> Remove Payment Block -> Clear Invoice
+345,Change Price,0,Create Purchase Order Item -> Vendor creates invoice -> Record Goods Receipt,"A purchase order was created, a vendor invoice was created, and goods were received. Upon receiving the goods, it was discovered that both the invoiced price and the delivered quantity differ from what was ordered. The price and quantity discrepancies need to be corrected before the invoice can be formally recorded and the case settled. What events are needed?",Change Price -> Change Quantity -> Record Invoice Receipt -> Clear Invoice
+347,Change Price,0,Create Purchase Order Item -> Change Quantity -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt -> Vendor creates invoice,"A purchase order was created, the quantity was adjusted, goods were received, a vendor invoice was created, an invoice receipt was recorded, and a second vendor invoice was created. The second vendor invoice has a price discrepancy compared to the purchase order, which has triggered a payment block. What events are needed to correct the price and settle the case?",Change Price -> Record Invoice Receipt -> Remove Payment Block -> Clear Invoice
+349,Change Price,4,Create Purchase Requisition Item -> Create Purchase Order Item -> Change Quantity -> Receive Order Confirmation -> Record Goods Receipt -> Vendor creates invoice -> Record Invoice Receipt,"A purchase order was created, the quantity was adjusted, an order confirmation was received, goods were received, a vendor invoice was created, and the invoice receipt was recorded. Upon reviewing the invoice receipt, it was found that the invoiced price does not match the agreed purchase order price. What events are needed to correct this and bring the case to final settlement?",Change Price -> Clear Invoice

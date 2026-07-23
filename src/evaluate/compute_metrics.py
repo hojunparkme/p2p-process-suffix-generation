@@ -1,54 +1,39 @@
-"""Unified evaluation for the archived per-instance predictions in ``results/``.
+"""Recompute metrics from the archived per-instance predictions.
 
-The included archives reproduce the reported TPGLR, Tax LSTM, and SuTraN
-values. One LLM-only instance failed because of a transient API error, so the
-archived LLM-only DL value differs slightly from the completed thesis run.
+The raw pickle archives preserve the original run records. Reported scores are
+always recomputed from the stored ground-truth and predicted activity sequences;
+legacy score fields inside the raw LLM archives are intentionally ignored.
 
-All four methods (SuTraN, Tax LSTM, LLM-only, TPGLR) are scored under a single,
-shared metric so the numbers are directly comparable and reproducible:
+One LLM-only instance (qa_id 10) contains a transient API 529 failure. For the
+included archive, F1 and DL are averaged over 179 valid outputs, while perfect-match
+and perfect-recall rates use all 180 evaluation instances and count the failed case as
+neither. The README separately reports the completed 180-instance thesis run.
 
-  * DL similarity : length-normalized Damerau-Levenshtein similarity in [0, 1],
-                    counting insertions, deletions, substitutions and adjacent
-                    transpositions. Identical to the dl_similarity() used by the
-                    baseline scripts and by run_generation.py.
-  * F1            : multiset (bag-of-activities) overlap F1, order-independent.
-  * Perfect match : fraction of QA instances whose predicted suffix equals the
-                    ground-truth suffix exactly (sequence equality).
-  * Perfect recall: fraction of QA instances with recall == 1.0 (every
-                    ground-truth activity appears in the prediction).
+Run from the repository root::
 
-Convention for failed generations
-----------------------------------
-The LLM-only run has one QA instance (qa_id 10, "Vendor creates debit memo")
-that produced no output due to a transient API 529 (server overload), not a
-model error. Following the paper:
-  * DL similarity and F1 are averaged over the instances that produced an output
-    (n_valid).
-  * Perfect-match and perfect-recall rates are reported out of the full QA set
-    (n_total = 180); a failed generation counts as neither.
-The script prints n_valid / n_total for every method so this is explicit.
-
-Run:
     python src/evaluate/compute_metrics.py
+    python src/evaluate/compute_metrics.py --json-out results/metrics_from_archive.json
 """
 
+from __future__ import annotations
+
 import argparse
+import json
 import pickle
 from collections import Counter, defaultdict
 from pathlib import Path
+from statistics import fmean
+from typing import Sequence
 
-import numpy as np
 
-# Repo root = two levels up from this file (src/evaluate/compute_metrics.py).
 REPO_ROOT = Path(__file__).resolve().parents[2]
-
+RAW_RESULTS_DIR = REPO_ROOT / "results" / "raw"
 METHOD_FILES = {
-    "SuTraN":   "sutran_qa_results.pkl",
+    "SuTraN": "sutran_results.pkl",
     "Tax LSTM": "tax_lstm_results.pkl",
     "LLM-only": "llm_only_results.pkl",
-    "TPGLR":    "claude_results_final2.pkl",
+    "TPGLR": "tpglr_results.pkl",
 }
-
 EVENT_CATEGORIES = [
     "Cancel Invoice Receipt",
     "Change Delivery Indicator",
@@ -59,173 +44,243 @@ EVENT_CATEGORIES = [
 ]
 
 
-# --------------------------------------------------------------------------- #
-# Metrics
-# --------------------------------------------------------------------------- #
-def dl_similarity(s1, s2):
-    """Length-normalized Damerau-Levenshtein similarity in [0, 1]."""
-    if not s1 and not s2:
+def damerau_levenshtein_distance(left: Sequence[str], right: Sequence[str]) -> int:
+    """Optimal-string-alignment distance with adjacent transpositions."""
+    rows, columns = len(left), len(right)
+    matrix = [[0] * (columns + 1) for _ in range(rows + 1)]
+    for row in range(rows + 1):
+        matrix[row][0] = row
+    for column in range(columns + 1):
+        matrix[0][column] = column
+
+    for row in range(1, rows + 1):
+        for column in range(1, columns + 1):
+            cost = 0 if left[row - 1] == right[column - 1] else 1
+            matrix[row][column] = min(
+                matrix[row - 1][column] + 1,
+                matrix[row][column - 1] + 1,
+                matrix[row - 1][column - 1] + cost,
+            )
+            if (
+                row > 1
+                and column > 1
+                and left[row - 1] == right[column - 2]
+                and left[row - 2] == right[column - 1]
+            ):
+                matrix[row][column] = min(
+                    matrix[row][column], matrix[row - 2][column - 2] + 1
+                )
+    return matrix[rows][columns]
+
+
+def dl_similarity(left: Sequence[str], right: Sequence[str]) -> float:
+    denominator = max(len(left), len(right))
+    if denominator == 0:
         return 1.0
-    if not s1 or not s2:
+    distance = damerau_levenshtein_distance(left, right)
+    return max(0.0, 1.0 - distance / denominator)
+
+
+def f1_multiset(prediction: Sequence[str], answer: Sequence[str]) -> float:
+    prediction_counts = Counter(prediction)
+    answer_counts = Counter(answer)
+    overlap = sum((prediction_counts & answer_counts).values())
+    if overlap == 0:
         return 0.0
-    l1, l2 = len(s1), len(s2)
-    d = np.arange(l2 + 1, dtype=float)
-    for i in range(1, l1 + 1):
-        prev = d.copy()
-        d[0] = i
-        for j in range(1, l2 + 1):
-            cost = 0 if s1[i - 1] == s2[j - 1] else 1
-            d[j] = min(d[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost)
-            if i > 1 and j > 1 and s1[i - 1] == s2[j - 2] and s1[i - 2] == s2[j - 1]:
-                d[j] = min(d[j], prev[j - 1])
-    return max(0.0, 1 - d[l2] / max(l1, l2))
+    precision = overlap / len(prediction)
+    recall = overlap / len(answer)
+    return 2 * precision * recall / (precision + recall)
 
 
-def f1_sets(pred, answer):
-    """Multiset-overlap F1 (order-independent)."""
-    pc, ac = Counter(pred), Counter(answer)
-    tp = sum((pc & ac).values())
-    if tp == 0:
-        return 0.0
-    p = tp / sum(pc.values())
-    r = tp / sum(ac.values())
-    return 2 * p * r / (p + r)
+def recall_multiset(prediction: Sequence[str], answer: Sequence[str]) -> float:
+    answer_counts = Counter(answer)
+    if not answer_counts:
+        return 1.0
+    prediction_counts = Counter(prediction)
+    overlap = sum((prediction_counts & answer_counts).values())
+    return overlap / sum(answer_counts.values())
 
 
-def recall_sets(pred, answer):
-    pc, ac = Counter(pred), Counter(answer)
-    tp = sum((pc & ac).values())
-    return tp / sum(ac.values()) if ac else 1.0
+def load_qid_to_event(qa_path: Path) -> dict[str, str]:
+    with qa_path.open("rb") as file:
+        payload = pickle.load(file)
+    records = payload["qa_dataset"]
+    records = records if isinstance(records, list) else list(records.values())
+    return {str(record["qa_id"]): record["event_name"] for record in records}
 
 
-# --------------------------------------------------------------------------- #
-# Loading
-# --------------------------------------------------------------------------- #
-def load_qid_to_event(qa_path):
-    """qa_id (str) -> canonical event category, from the QA dataset."""
-    qa = pickle.load(open(qa_path, "rb"))["qa_dataset"]
-    records = qa if isinstance(qa, list) else list(qa.values())
-    return {str(r["qa_id"]): r["event_name"] for r in records}
+def load_instances(
+    results_path: Path, qid_to_event: dict[str, str]
+) -> tuple[list[tuple[str, list[str], list[str]]], int, int, list[str]]:
+    with results_path.open("rb") as file:
+        payload = pickle.load(file)
+    results = payload["results"]
+    items = (
+        [(record.get("qa_id"), record) for record in results]
+        if isinstance(results, list)
+        else list(results.items())
+    )
 
-
-def load_instances(results_path, qid_to_event):
-    """Return list of (event, answer, predicted) for instances that produced
-    an output, plus (n_valid, n_total)."""
-    data = pickle.load(open(results_path, "rb"))
-    res = data["results"]
-    # LLM methods store a list (qa_id is a field); baselines store a dict keyed
-    # by qa_id (the per-instance record itself has no qa_id field).
-    if isinstance(res, list):
-        items = [(r.get("qa_id"), r) for r in res]
-    else:
-        items = list(res.items())
-    n_total = len(items)
-    rows = []
-    for qid, r in items:
-        if "answer" not in r:          # failed generation (e.g. API error)
+    rows: list[tuple[str, list[str], list[str]]] = []
+    failed_ids: list[str] = []
+    for qa_id, record in items:
+        if "answer" not in record or (
+            "generated" not in record and "predicted" not in record
+        ):
+            failed_ids.append(str(qa_id))
             continue
-        pred = r["generated"] if "generated" in r else r["predicted"]
-        event = r.get("event") or qid_to_event.get(str(qid))
-        rows.append((event, list(r["answer"]), list(pred)))
-    return rows, len(rows), n_total
+        prediction = record.get("generated", record.get("predicted"))
+        event = record.get("event") or qid_to_event.get(str(qa_id))
+        if event is None:
+            raise KeyError(f"No event category found for qa_id={qa_id}")
+        rows.append((event, list(record["answer"]), list(prediction)))
+    return rows, len(rows), len(items), failed_ids
 
 
-# --------------------------------------------------------------------------- #
-# Aggregation
-# --------------------------------------------------------------------------- #
-def overall_metrics(rows, n_total):
-    dls = [dl_similarity(a, p) for _, a, p in rows]
-    f1s = [f1_sets(p, a) for _, a, p in rows]
-    perfect_match = sum(1 for _, a, p in rows if list(p) == list(a))
-    perfect_recall = sum(1 for _, a, p in rows if recall_sets(p, a) >= 1.0 - 1e-9)
+def overall_metrics(
+    rows: Sequence[tuple[str, list[str], list[str]]], n_total: int
+) -> dict[str, float | int]:
+    dls = [dl_similarity(answer, prediction) for _, answer, prediction in rows]
+    f1s = [f1_multiset(prediction, answer) for _, answer, prediction in rows]
+    perfect_match = sum(
+        1 for _, answer, prediction in rows if prediction == answer
+    )
+    perfect_recall = sum(
+        1
+        for _, answer, prediction in rows
+        if recall_multiset(prediction, answer) >= 1.0 - 1e-12
+    )
     return {
-        "dl": float(np.mean(dls)),
-        "f1": float(np.mean(f1s)),
+        "f1": fmean(f1s),
+        "dl_similarity": fmean(dls),
         "perfect_match": perfect_match,
         "perfect_recall": perfect_recall,
         "n_total": n_total,
     }
 
 
-def per_category_metrics(rows):
-    by_cat = defaultdict(list)
-    for ev, a, p in rows:
-        by_cat[ev].append((a, p))
-    out = {}
-    for cat in EVENT_CATEGORIES:
-        pairs = by_cat.get(cat, [])
+def per_category_metrics(
+    rows: Sequence[tuple[str, list[str], list[str]]]
+) -> dict[str, dict[str, float | int] | None]:
+    grouped: defaultdict[str, list[tuple[list[str], list[str]]]] = defaultdict(list)
+    for event, answer, prediction in rows:
+        grouped[event].append((answer, prediction))
+
+    output: dict[str, dict[str, float | int] | None] = {}
+    for category in EVENT_CATEGORIES:
+        pairs = grouped.get(category, [])
         if not pairs:
-            out[cat] = None
+            output[category] = None
             continue
-        out[cat] = {
-            "f1": float(np.mean([f1_sets(p, a) for a, p in pairs])),
-            "dl": float(np.mean([dl_similarity(a, p) for a, p in pairs])),
-            "n": len(pairs),
+        output[category] = {
+            "f1": fmean(f1_multiset(prediction, answer) for answer, prediction in pairs),
+            "dl_similarity": fmean(
+                dl_similarity(answer, prediction) for answer, prediction in pairs
+            ),
+            "n_valid": len(pairs),
         }
-    return out
+    return output
 
 
-# --------------------------------------------------------------------------- #
-# Reporting
-# --------------------------------------------------------------------------- #
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--results-dir", default=str(REPO_ROOT / "results"))
-    ap.add_argument("--qa", default=str(REPO_ROOT / "data" / "qa_dataset_final.pkl"))
-    args = ap.parse_args()
+def compute_all(results_dir: Path, qa_path: Path) -> dict:
+    qid_to_event = load_qid_to_event(qa_path)
+    output = {
+        "source": "archived predictions included in this repository",
+        "metric_definition": {
+            "f1": "multiset overlap F1",
+            "dl_similarity": "1 - optimal-string-alignment distance / max sequence length",
+            "perfect_match": "exact activity content and order",
+            "perfect_recall": "all ground-truth activity occurrences are present",
+        },
+        "methods": {},
+    }
 
-    results_dir = Path(args.results_dir)
-    qid_to_event = load_qid_to_event(args.qa)
+    for method, filename in METHOD_FILES.items():
+        rows, n_valid, n_total, failed_ids = load_instances(
+            results_dir / filename, qid_to_event
+        )
+        output["methods"][method] = {
+            "n_valid": n_valid,
+            "n_total": n_total,
+            "failed_qa_ids": failed_ids,
+            "overall": overall_metrics(rows, n_total),
+            "per_category": per_category_metrics(rows),
+        }
+    return output
 
-    overall, per_cat, counts = {}, {}, {}
-    for method, fname in METHOD_FILES.items():
-        rows, n_valid, n_total = load_instances(results_dir / fname, qid_to_event)
-        overall[method] = overall_metrics(rows, n_total)
-        per_cat[method] = per_category_metrics(rows)
-        counts[method] = (n_valid, n_total)
 
-    # ---- Table 1: overall ---------------------------------------------------
-    print("\n" + "=" * 64)
-    print("TABLE 1  Overall performance")
-    print("=" * 64)
-    print(f"{'Method':12s} {'F1':>7} {'DL sim':>8} "
-          f"{'Perfect match':>16} {'Perfect recall':>16}")
-    for m in METHOD_FILES:
-        o = overall[m]
-        n = o["n_total"]
-        print(f"{m:12s} {o['f1']:.3f}  {o['dl']:.3f}   "
-              f"{o['perfect_match']:>3}/{n} ({o['perfect_match']/n*100:4.1f}%)  "
-              f"{o['perfect_recall']:>3}/{n} ({o['perfect_recall']/n*100:4.1f}%)")
-    for m, (nv, nt) in counts.items():
-        if nv != nt:
-            print(f"  note: {m} produced {nv}/{nt} outputs "
-                  f"(DL/F1 averaged over {nv}; rates out of {nt}).")
+def print_report(report: dict) -> None:
+    methods = report["methods"]
 
-    # ---- Table 2: per category (F1 / DL) ------------------------------------
-    print("\n" + "=" * 64)
-    print("TABLE 2  Per-category  (F1 / DL similarity)")
-    print("=" * 64)
-    header = f"{'Event category':27s}" + "".join(f"{m:>18s}" for m in METHOD_FILES)
+    print("\n" + "=" * 68)
+    print("TABLE 1  Overall performance from included archives")
+    print("=" * 68)
+    print(
+        f"{'Method':12s} {'F1':>7} {'DL sim':>8} "
+        f"{'Perfect match':>16} {'Perfect recall':>16} {'Valid':>9}"
+    )
+    for method in METHOD_FILES:
+        entry = methods[method]
+        overall = entry["overall"]
+        n_total = entry["n_total"]
+        print(
+            f"{method:12s} {overall['f1']:.3f}  {overall['dl_similarity']:.3f}   "
+            f"{overall['perfect_match']:>3}/{n_total} "
+            f"({overall['perfect_match']/n_total*100:4.1f}%)  "
+            f"{overall['perfect_recall']:>3}/{n_total} "
+            f"({overall['perfect_recall']/n_total*100:4.1f}%)  "
+            f"{entry['n_valid']:>3}/{n_total:<3}"
+        )
+
+    print("\n" + "=" * 68)
+    print("TABLE 2  Per-category performance (F1 / DL similarity)")
+    print("=" * 68)
+    header = f"{'Event category':27s}" + "".join(
+        f"{method:>18s}" for method in METHOD_FILES
+    )
     print(header)
-    for cat in EVENT_CATEGORIES:
+    for category in EVENT_CATEGORIES:
         cells = []
-        for m in METHOD_FILES:
-            c = per_cat[m][cat]
-            cells.append(f"{c['f1']:.3f} / {c['dl']:.3f}" if c else "   -   ")
-        print(f"{cat:27s}" + "".join(f"{c:>18s}" for c in cells))
+        for method in METHOD_FILES:
+            values = methods[method]["per_category"][category]
+            cells.append(
+                f"{values['f1']:.3f} / {values['dl_similarity']:.3f}"
+                if values
+                else "-"
+            )
+        print(f"{category:27s}" + "".join(f"{cell:>18s}" for cell in cells))
 
-    # ---- Table 3: exact-match / full-recall rates ---------------------------
-    print("\n" + "=" * 64)
-    print("TABLE 3  Exact-match and full-recall rates")
-    print("=" * 64)
-    print(f"{'Method':12s} {'Perfect match':>18} {'Perfect recall':>18}")
-    for m in METHOD_FILES:
-        o = overall[m]
-        n = o["n_total"]
-        print(f"{m:12s} "
-              f"{o['perfect_match']:>3}/{n} ({o['perfect_match']/n*100:4.1f}%)   "
-              f"{o['perfect_recall']:>3}/{n} ({o['perfect_recall']/n*100:4.1f}%)")
+    print("\nArchive notes:")
+    for method in METHOD_FILES:
+        entry = methods[method]
+        if entry["failed_qa_ids"]:
+            failed = ", ".join(entry["failed_qa_ids"])
+            print(
+                f"- {method}: {entry['n_valid']}/{entry['n_total']} valid outputs; "
+                f"failed qa_id(s): {failed}."
+            )
     print()
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--results-dir", type=Path, default=RAW_RESULTS_DIR)
+    parser.add_argument("--qa", type=Path, default=REPO_ROOT / "data" / "qa_dataset_final.pkl")
+    parser.add_argument("--json-out", type=Path, default=None)
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    report = compute_all(args.results_dir, args.qa)
+    print_report(report)
+    if args.json_out is not None:
+        args.json_out.parent.mkdir(parents=True, exist_ok=True)
+        args.json_out.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        print(f"Saved: {args.json_out}")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use this repository, please cite the master's thesis."
+message: "Please cite the master's thesis in preferred-citation if you use this repository."
 title: "TPGLR: Transition Probability-Guided LLM Reasoning"
 type: software
 authors:
@@ -8,8 +8,15 @@ authors:
 year: 2026
 license: MIT
 repository-code: "https://github.com/hojunparkme/p2p-process-suffix-generation"
+keywords:
+  - predictive process monitoring
+  - process suffix generation
+  - large language models
+  - transition probabilities
+  - process mining
 preferred-citation:
-  type: thesis
+  type: generic
+  thesis-type: "Master's thesis"
   title: "Transition Probability-Guided LLM Reasoning for Zero-Shot Process Suffix Generation"
   authors:
     - family-names: Park

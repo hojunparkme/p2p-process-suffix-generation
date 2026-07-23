@@ -35,6 +35,7 @@ Required external dependency:
   SuTraN model class and inference loop from it.
 """
 
+import argparse
 import os
 import pickle
 import sys
@@ -51,22 +52,55 @@ import torch
 # ============================================================
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SUTRAN_DIR = os.getenv("SUTRAN_DIR", str(REPO_ROOT.parent / "SuffixTransformerNetwork"))
-if not Path(SUTRAN_DIR).exists():
-    raise RuntimeError(
-        "SuTraN repository not found. Set SUTRAN_DIR to the cloned "
-        "SuffixTransformerNetwork repository before running this script."
+
+parser = argparse.ArgumentParser(
+    description="Evaluate an official SuTraN checkpoint on the released TPGLR instances."
+)
+parser.add_argument(
+    "--sutran-dir",
+    default=os.getenv("SUTRAN_DIR", str(REPO_ROOT.parent / "SuffixTransformerNetwork")),
+    help="Path to the cloned official SuffixTransformerNetwork repository.",
+)
+parser.add_argument("--log-name", default="BPIC_19")
+parser.add_argument("--model-path", default=None)
+parser.add_argument("--qa", default=str(REPO_ROOT / "data" / "qa_dataset_final.pkl"))
+parser.add_argument("--output", default=str(REPO_ROOT / "results" / "sutran_rerun.pkl"))
+args = parser.parse_args()
+
+SUTRAN_DIR = str(Path(args.sutran_dir).expanduser().resolve())
+if not Path(SUTRAN_DIR).is_dir():
+    parser.error(
+        "SuTraN repository not found. Pass --sutran-dir or set SUTRAN_DIR to "
+        "the cloned official SuffixTransformerNetwork repository."
     )
 sys.path.insert(0, SUTRAN_DIR)
 
 from SuTraN.SuTraN import SuTraN  # noqa: E402  (import after sys.path edit)
 from SuTraN.inference_procedure import inference_loop  # noqa: E402
 
-LOG_NAME   = "BPIC_19"
+LOG_NAME   = args.log_name
 LOG_DIR    = os.path.join(SUTRAN_DIR, LOG_NAME)
-MODEL_PATH = os.path.join(LOG_DIR, "SUTRAN_DA_results", "model_epoch_68.pt")
-QA_PATH    = str(REPO_ROOT / "data" / "qa_dataset_final.pkl")
-OUT_PATH   = str(REPO_ROOT / "results" / "sutran_rerun.pkl")
+MODEL_PATH = args.model_path or os.path.join(
+    LOG_DIR, "SUTRAN_DA_results", "model_epoch_68.pt"
+)
+QA_PATH    = args.qa
+OUT_PATH   = args.output
+
+required_paths = [
+    Path(MODEL_PATH),
+    Path(QA_PATH),
+    Path(LOG_DIR) / f"{LOG_NAME}_cardin_dict.pkl",
+    Path(LOG_DIR) / f"{LOG_NAME}_cardin_list_prefix.pkl",
+    Path(LOG_DIR) / f"{LOG_NAME}_num_cols_dict.pkl",
+    Path(LOG_DIR) / f"{LOG_NAME}_cat_cols_dict.pkl",
+    Path(LOG_DIR) / f"{LOG_NAME}_categ_mapping.pkl",
+    Path(LOG_DIR) / f"{LOG_NAME}_train_means_dict.pkl",
+    Path(LOG_DIR) / f"{LOG_NAME}_train_std_dict.pkl",
+    Path(LOG_DIR) / "train_tensordataset.pt",
+]
+missing = [str(path) for path in required_paths if not path.is_file()]
+if missing:
+    parser.error("Missing required SuTraN artifact(s):\n- " + "\n- ".join(missing))
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"디바이스: {device}")
@@ -190,7 +224,9 @@ def build_tensors(given, answer):
         t = torch.zeros(1, window_size, dtype=torch.long)
         if col == act_label:
             for i, act in enumerate(given):
-                t[0, i + leftpad] = act_map.get(act, max(act_map.values())) + 1
+                if act not in act_map:
+                    raise KeyError(f"Activity not found in SuTraN mapping: {act}")
+                t[0, i + leftpad] = act_map[act] + 1
         cat_tensors.append(t)
 
     # Numeric tensor with normalized time deltas
@@ -213,7 +249,9 @@ def build_tensors(given, answer):
     # Suffix labels (used for shape parity; not consumed during free decoding)
     act_label_t = torch.zeros(1, window_size, dtype=torch.long)
     for i, act in enumerate(answer[:window_size-1]):
-        act_label_t[0, i] = act_map.get(act, max(act_map.values())) + 1
+        if act not in act_map:
+            raise KeyError(f"Activity not found in SuTraN mapping: {act}")
+        act_label_t[0, i] = act_map[act] + 1
     if len(answer) < window_size:
         act_label_t[0, len(answer)] = eos_idx
 
@@ -309,19 +347,36 @@ suffix_acts = outputs[0].cpu()  # (N, W)
 # ============================================================
 
 def dl_similarity(s1, s2):
-    """Length-normalized Damerau-Levenshtein similarity in [0, 1]."""
-    if not s1 and not s2: return 1.0
-    if not s1 or  not s2: return 0.0
-    l1, l2 = len(s1), len(s2)
-    d = np.arange(l2+1, dtype=float)
-    for i in range(1, l1+1):
-        prev = d.copy(); d[0] = i
-        for j in range(1, l2+1):
-            cost = 0 if s1[i-1] == s2[j-1] else 1
-            d[j] = min(d[j-1]+1, prev[j]+1, prev[j-1]+cost)
-            if i > 1 and j > 1 and s1[i-1] == s2[j-2] and s1[i-2] == s2[j-1]:
-                d[j] = min(d[j], prev[j-1])
-    return max(0.0, 1 - d[l2] / max(l1, l2))
+    """Length-normalized optimal-string-alignment similarity in [0, 1]."""
+    max_len = max(len(s1), len(s2))
+    if max_len == 0:
+        return 1.0
+
+    rows, columns = len(s1), len(s2)
+    matrix = [[0] * (columns + 1) for _ in range(rows + 1)]
+    for row in range(rows + 1):
+        matrix[row][0] = row
+    for column in range(columns + 1):
+        matrix[0][column] = column
+
+    for row in range(1, rows + 1):
+        for column in range(1, columns + 1):
+            cost = 0 if s1[row - 1] == s2[column - 1] else 1
+            matrix[row][column] = min(
+                matrix[row - 1][column] + 1,
+                matrix[row][column - 1] + 1,
+                matrix[row - 1][column - 1] + cost,
+            )
+            if (
+                row > 1
+                and column > 1
+                and s1[row - 1] == s2[column - 2]
+                and s1[row - 2] == s2[column - 1]
+            ):
+                matrix[row][column] = min(
+                    matrix[row][column], matrix[row - 2][column - 2] + 1
+                )
+    return max(0.0, 1.0 - matrix[rows][columns] / max_len)
 
 
 def f1_sets(pred, answer):
@@ -393,6 +448,7 @@ for k, v in sorted(by_type.items()):
 # Save
 # ============================================================
 
+Path(OUT_PATH).parent.mkdir(parents=True, exist_ok=True)
 with open(OUT_PATH, 'wb') as f:
     pickle.dump({'results': results, 'summary': summary}, f)
 print(f"\n결과 저장: {OUT_PATH}")

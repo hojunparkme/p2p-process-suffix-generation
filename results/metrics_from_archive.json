@@ -1,0 +1,189 @@
+{
+  "source": "archived predictions included in this repository",
+  "metric_definition": {
+    "f1": "multiset overlap F1",
+    "dl_similarity": "1 - optimal-string-alignment distance / max sequence length",
+    "perfect_match": "exact activity content and order",
+    "perfect_recall": "all ground-truth activity occurrences are present"
+  },
+  "methods": {
+    "SuTraN": {
+      "n_valid": 180,
+      "n_total": 180,
+      "failed_qa_ids": [],
+      "overall": {
+        "f1": 0.5285497527164194,
+        "dl_similarity": 0.40330298786181146,
+        "perfect_match": 11,
+        "perfect_recall": 35,
+        "n_total": 180
+      },
+      "per_category": {
+        "Cancel Invoice Receipt": {
+          "f1": 0.5276190476190477,
+          "dl_similarity": 0.39111111111111113,
+          "n_valid": 15
+        },
+        "Change Delivery Indicator": {
+          "f1": 0.4613582185010756,
+          "dl_similarity": 0.3682539682539683,
+          "n_valid": 21
+        },
+        "Change Price": {
+          "f1": 0.6036190476190476,
+          "dl_similarity": 0.42501960784313725,
+          "n_valid": 25
+        },
+        "Change Quantity": {
+          "f1": 0.49716428352791997,
+          "dl_similarity": 0.3835858585858586,
+          "n_valid": 66
+        },
+        "Remove Payment Block": {
+          "f1": 0.5408730158730158,
+          "dl_similarity": 0.42083333333333334,
+          "n_valid": 36
+        },
+        "Vendor creates debit memo": {
+          "f1": 0.5977293947882183,
+          "dl_similarity": 0.46484593837535015,
+          "n_valid": 17
+        }
+      }
+    },
+    "Tax LSTM": {
+      "n_valid": 180,
+      "n_total": 180,
+      "failed_qa_ids": [],
+      "overall": {
+        "f1": 0.6344364132599427,
+        "dl_similarity": 0.5073589065255732,
+        "perfect_match": 30,
+        "perfect_recall": 52,
+        "n_total": 180
+      },
+      "per_category": {
+        "Cancel Invoice Receipt": {
+          "f1": 0.6688888888888889,
+          "dl_similarity": 0.6055555555555556,
+          "n_valid": 15
+        },
+        "Change Delivery Indicator": {
+          "f1": 0.5532501889644748,
+          "dl_similarity": 0.46111111111111114,
+          "n_valid": 21
+        },
+        "Change Price": {
+          "f1": 0.6992063492063493,
+          "dl_similarity": 0.5506666666666667,
+          "n_valid": 25
+        },
+        "Change Quantity": {
+          "f1": 0.617180423062776,
+          "dl_similarity": 0.48379509379509383,
+          "n_valid": 66
+        },
+        "Remove Payment Block": {
+          "f1": 0.6962962962962963,
+          "dl_similarity": 0.5902777777777778,
+          "n_valid": 36
+        },
+        "Vendor creates debit memo": {
+          "f1": 0.5450725744843392,
+          "dl_similarity": 0.330046685340803,
+          "n_valid": 17
+        }
+      }
+    },
+    "LLM-only": {
+      "n_valid": 179,
+      "n_total": 180,
+      "failed_qa_ids": [
+        "10"
+      ],
+      "overall": {
+        "f1": 0.7858569735664708,
+        "dl_similarity": 0.6613061984570364,
+        "perfect_match": 52,
+        "perfect_recall": 113,
+        "n_total": 180
+      },
+      "per_category": {
+        "Cancel Invoice Receipt": {
+          "f1": 0.716984126984127,
+          "dl_similarity": 0.5533333333333333,
+          "n_valid": 15
+        },
+        "Change Delivery Indicator": {
+          "f1": 0.6608259465402322,
+          "dl_similarity": 0.5301587301587302,
+          "n_valid": 21
+        },
+        "Change Price": {
+          "f1": 0.7515930735930736,
+          "dl_similarity": 0.6370476190476191,
+          "n_valid": 25
+        },
+        "Change Quantity": {
+          "f1": 0.7762768376404741,
+          "dl_similarity": 0.6383838383838384,
+          "n_valid": 66
+        },
+        "Remove Payment Block": {
+          "f1": 0.9060185185185186,
+          "dl_similarity": 0.8171296296296297,
+          "n_valid": 36
+        },
+        "Vendor creates debit memo": {
+          "f1": 0.8372204184704185,
+          "dl_similarity": 0.7165178571428572,
+          "n_valid": 16
+        }
+      }
+    },
+    "TPGLR": {
+      "n_valid": 180,
+      "n_total": 180,
+      "failed_qa_ids": [],
+      "overall": {
+        "f1": 0.8388137325637326,
+        "dl_similarity": 0.7264792768959435,
+        "perfect_match": 75,
+        "perfect_recall": 118,
+        "n_total": 180
+      },
+      "per_category": {
+        "Cancel Invoice Receipt": {
+          "f1": 0.7615873015873016,
+          "dl_similarity": 0.6277777777777779,
+          "n_valid": 15
+        },
+        "Change Delivery Indicator": {
+          "f1": 0.7608225108225108,
+          "dl_similarity": 0.6039493575207862,
+          "n_valid": 21
+        },
+        "Change Price": {
+          "f1": 0.8378528138528138,
+          "dl_similarity": 0.7388571428571429,
+          "n_valid": 25
+        },
+        "Change Quantity": {
+          "f1": 0.8024558354103809,
+          "dl_similarity": 0.6762626262626262,
+          "n_valid": 66
+        },
+        "Remove Payment Block": {
+          "f1": 0.9484126984126985,
+          "dl_similarity": 0.87255291005291,
+          "n_valid": 36
+        },
+        "Vendor creates debit memo": {
+          "f1": 0.9137721755368815,
+          "dl_similarity": 0.8323529411764706,
+          "n_valid": 17
+        }
+      }
+    }
+  }
+}

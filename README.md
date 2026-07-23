@@ -14,38 +14,57 @@
 
 ## Overview
 
-Predictive process monitoring commonly generates the remaining activity sequence from an observed prefix. Prefix-only models, however, cannot distinguish cases that share the same recorded history but differ in the underlying business situation.
+Predictive process monitoring commonly generates the remaining activity sequence from an observed prefix. Prefix-only models cannot distinguish cases that share the same recorded history but differ in the underlying business situation.
 
-TPGLR addresses this limitation by combining two information sources:
+TPGLR combines two information sources:
 
 1. a **natural-language query** describing the current business issue, and
 2. a **community-specific candidate list** derived from historical transition probabilities.
 
-At each generation step, an LLM selects one next activity from the filtered candidates and repeats the process until `<END>` is selected. The suffix-generation component requires **no task-specific model training or fine-tuning** and no per-process narrative template.
+At each generation step, an LLM selects one next activity from the candidates and repeats until `<END>` is selected. The suffix-generation component requires **no task-specific model training or fine-tuning** and no per-process narrative template.
 
-## Pipeline
+## Method
 
 ### Offline preparation used in the study
 
 - Represent process cases as direction-aware graph embeddings
 - Group behaviorally similar cases with Leiden community detection
-- Compute community-specific transition probabilities
-- For a new case, combine prefix-based fitness scores with the business-context query to select a community
+- Compute community-specific transition probabilities from the event log
 
-### Iterative inference
+### Community assignment at inference
 
-- Retrieve plausible next activities from the selected community
+- Compute how well the observed prefix fits each community's transition behavior
+- Use the business-context query to select the most appropriate community
+- Keep the selected community fixed throughout suffix generation
+
+### Iterative suffix generation
+
+- Retrieve the top-K plausible next activities from the selected community
+- Keep only activities in the 25-activity human decision space and always include `<END>`
 - Build a prompt using the query, prefix, generated suffix, and candidate list
 - Ask the LLM to select one next activity
-- Append the activity and repeat until `<END>` or the maximum step count
+- Exclude activities already generated in the current suffix and repeat until termination
 
-> **Repository scope:** To keep this portfolio repository lightweight, the released inference script uses the community assignments and transition tables precomputed during the study. It focuses on the candidate-guided generation logic, the controlled LLM-only ablation, archived predictions, and evaluation.
+> **Repository scope:** The study selected a community using prefix-based fitness and the business-context query. This lightweight release reuses the community assignments and transition tables precomputed during the study and focuses on candidate filtering, iterative generation, archived predictions, and evaluation. The upstream case-embedding, Leiden construction, and query-aware community-assignment code are not included.
+
+## Experimental setup
+
+- **Dataset:** BPI Challenge 2019 Purchase-to-Pay event log
+- **Activity scope:** transition probabilities computed from all 42 log activities; generated candidates restricted to 25 human-initiated P2P activities
+- **Evaluation set:** 180 instances across six exception-handling categories
+- **Category counts:** 15 Cancel Invoice Receipt, 21 Change Delivery Indicator, 25 Change Price, 66 Change Quantity, 36 Remove Payment Block, and 17 Vendor creates debit memo
+- **Queries:** generated with category-specific guidelines using Claude Sonnet 4.6, then reviewed and refined by the authors; no ground-truth suffix activity label appears in a query
+- **Generation model:** Claude Sonnet 4.6, temperature 0
+- **Candidate set:** K = 10, with `<END>` always available
+- **Maximum steps:** longest ground-truth suffix length + 2
+- **LLM-only ablation:** same query, prefix, prompt, parsing, and stopping logic, but the full 25-activity decision space replaces the probability-ranked shortlist
+- **Metrics:** multiset F1, length-normalized Damerau-Levenshtein similarity, perfect match, and perfect recall
 
 ## Key results
 
-### Overall performance
+The tables below report the **completed 180-instance run used in the thesis**.
 
-Thesis-reported results on 180 exception-handling instances from the BPI Challenge 2019 Purchase-to-Pay process:
+### Overall performance
 
 | Method | F1 score | DL similarity |
 | --- | ---: | ---: |
@@ -54,7 +73,7 @@ Thesis-reported results on 180 exception-handling instances from the BPI Challen
 | LLM-only | 0.786 | 0.663 |
 | **TPGLR** | **0.839** | **0.726** |
 
-TPGLR improves over LLM-only by **5.3 percentage points in F1** and **6.3 points in Damerau-Levenshtein similarity**, isolating the contribution of transition-probability candidate filtering beyond the business-context query.
+TPGLR improves over LLM-only by **5.3 percentage points in F1** and **6.3 points in DL similarity**, isolating the contribution of transition-probability candidate filtering beyond the business-context query.
 
 ### Category-level performance
 
@@ -62,14 +81,18 @@ Each cell reports **F1 / DL similarity**. TPGLR achieves the highest performance
 
 | Event category | SuTraN | Tax LSTM | LLM-only | TPGLR |
 | --- | ---: | ---: | ---: | ---: |
-| Cancel invoice receipt | 0.528 / 0.391 | 0.669 / 0.606 | 0.717 / 0.553 | **0.762 / 0.628** |
-| Change delivery indicator | 0.461 / 0.368 | 0.553 / 0.461 | 0.661 / 0.530 | **0.761 / 0.604** |
-| Change price | 0.604 / 0.425 | 0.699 / 0.551 | 0.752 / 0.637 | **0.838 / 0.739** |
-| Change quantity | 0.497 / 0.384 | 0.617 / 0.484 | 0.776 / 0.638 | **0.802 / 0.676** |
-| Remove payment block | 0.541 / 0.421 | 0.696 / 0.590 | 0.906 / 0.817 | **0.948 / 0.873** |
+| Cancel Invoice Receipt | 0.528 / 0.391 | 0.669 / 0.606 | 0.717 / 0.553 | **0.762 / 0.628** |
+| Change Delivery Indicator | 0.461 / 0.368 | 0.553 / 0.461 | 0.661 / 0.530 | **0.761 / 0.604** |
+| Change Price | 0.604 / 0.425 | 0.699 / 0.551 | 0.752 / 0.637 | **0.838 / 0.739** |
+| Change Quantity | 0.497 / 0.384 | 0.617 / 0.484 | 0.776 / 0.638 | **0.802 / 0.676** |
+| Remove Payment Block | 0.541 / 0.421 | 0.696 / 0.590 | 0.906 / 0.817 | **0.948 / 0.873** |
 | Vendor creates debit memo | 0.598 / 0.465 | 0.545 / 0.330 | 0.837 / 0.733 | **0.914 / 0.832** |
 
+Change Delivery Indicator shows the largest F1 gain over LLM-only (**+0.100**), while Change Price shows the largest DL-similarity gain (**+0.102**). These results show that candidate filtering contributes across different exception patterns rather than only one category.
+
 ### Exact sequence quality
+
+**Perfect match** requires the predicted suffix to equal the ground truth in both activity content and order. **Perfect recall** requires every ground-truth activity occurrence to appear in the prediction, regardless of extra activities or ordering.
 
 | Method | Perfect match | Perfect recall |
 | --- | ---: | ---: |
@@ -78,68 +101,90 @@ Each cell reports **F1 / DL similarity**. TPGLR achieves the highest performance
 | LLM-only | 52 / 180 (28.9%) | 113 / 180 (62.8%) |
 | **TPGLR** | **75 / 180 (41.7%)** | **118 / 180 (65.6%)** |
 
-The largest remaining error source is over-generation near process termination: many non-exact predictions contain the correct activities in the correct order but append unnecessary closing activities.
+The dominant remaining error is over-generation near termination. Many non-exact predictions contain the required activities in the correct order but append unnecessary closing activities.
+
+## Scope and limitations
+
+- Evaluation uses one event log and one process domain
+- Business-context queries were LLM-assisted and human-reviewed rather than written directly by practitioners
+- Results use one LLM and one candidate-set configuration
+- The released inference demo uses precomputed community IDs rather than rerunning community assignment
 
 ## My contributions
 
-- Designed the TPGLR framework combining business-context queries with transition-probability guidance
-- Integrated process case communities with iterative candidate filtering
-- Designed the prompts for context-aware next-activity reasoning and termination checks
-- Constructed and reviewed the 180-instance exception-handling evaluation set
-- Implemented TPGLR, the LLM-only ablation, evaluation metrics, and baseline experiments
-- Analyzed overall, category-level, exact-match, and termination-error results
+- Designed TPGLR by combining business-context queries with transition-probability guidance
+- Integrated case communities with iterative candidate filtering and termination handling
+- Designed prompts for context-aware next-activity reasoning
+- Constructed the 180-instance exception-handling benchmark and reviewed/refined the LLM-assisted queries
+- Implemented TPGLR and the controlled LLM-only ablation
+- Re-implemented Tax LSTM in PyTorch and adapted the official SuTraN implementation for the shared evaluation set
+- Implemented the shared evaluation pipeline and analyzed overall, category-level, exact-match, and termination errors
 
 ## Quick start
 
-### 1. Install the core dependencies
+### 1. Verify the repository
+
+No external package or API key is required.
 
 ```bash
-pip install -r requirements.txt
+python scripts/self_check.py
 ```
 
-### 2. Recompute metrics from the archived predictions
+The check validates the original framework figure, data counts, category distribution, transition probabilities, candidate filtering, archived result counts, recomputed metrics, local README links, source paths, and Python syntax.
 
-No API key or original XES file is required for this step.
+### 2. Recompute metrics from the archived predictions
 
 ```bash
 python src/evaluate/compute_metrics.py
 ```
 
-This prints overall F1 and DL similarity, category-level results, perfect match, and perfect recall for all four methods. To regenerate the human-readable prediction table, run `python src/evaluate/export_archived_results.py`.
-
-### 3. Run a small TPGLR demonstration
-
-Copy the environment template and add an Anthropic API key:
+To regenerate the machine-readable summary and the 720-row prediction table:
 
 ```bash
-cp .env.example .env
+python src/evaluate/compute_metrics.py --json-out results/metrics_from_archive.json
+python src/evaluate/export_archived_results.py
 ```
 
-Then run a few released evaluation instances:
+### 3. Inspect TPGLR candidates without an API call
+
+```bash
+python src/experiment/run_generation.py \
+  --method tpglr \
+  --limit 3 \
+  --inspect-candidates
+```
+
+### 4. Run a small LLM demonstration
+
+Install the API dependencies:
+
+```bash
+pip install -r requirements.txt
+cp env.example .env
+```
+
+Add your Anthropic API key to `.env`, then run:
 
 ```bash
 python src/experiment/run_generation.py --method tpglr --limit 3
-```
-
-Run the controlled LLM-only ablation with the same query, prefix, prompt, parsing, and stopping logic:
-
-```bash
 python src/experiment/run_generation.py --method llm-only --limit 3
 ```
 
-New runs are saved as `results/tpglr_rerun.pkl` or `results/llm-only_rerun.pkl`. Each record includes the generated suffix and a step-by-step candidate trace.
+New runs are saved as `results/tpglr_rerun.pkl` or `results/llm-only_rerun.pkl`. Each successful record includes the generated suffix and the actual candidate list presented at every step. API reruns may vary across model versions even at temperature 0 and may incur usage charges.
 
 ## Data and artifacts
 
-The repository includes:
-
-- `data/qa_dataset_final.pkl`: 180 evaluation instances with prefix, query, target suffix, and precomputed community assignment
+- `data/qa_dataset_final.pkl`: archived 180-instance evaluation object used by the scripts
+- `data/evaluation_instances.csv`: human-readable evaluation set with prefix, query, community ID, and ground-truth suffix
 - `data/transitions/`: six community-specific transition-probability tables
-- `results/`: archived per-instance predictions for TPGLR, LLM-only, Tax LSTM, and SuTraN
-- `results/archived_predictions.csv`: human-readable export of all 720 method-instance predictions
-- `models/`: the archived Tax LSTM checkpoint and metadata
+- `results/raw/`: original per-method run archives
+- `results/archived_predictions.csv`: 720 human-readable method-instance predictions with metrics recomputed by the shared evaluator
+- `results/metrics_from_archive.json`: machine-readable metrics recomputed from the included archives
+- `models/`: archived Tax LSTM checkpoint and metadata
 
-The original BPI Challenge 2019 XES file is not included. It is only required to retrain the supervised baseline:
+The `qa_dataset` field inside `qa_dataset_final.pkl` is the authoritative released evaluation set. Its separate `metadata` field is retained from an earlier preprocessing stage for provenance and is not used by the released scripts.
+
+The original BPI Challenge 2019 XES file is not included. It is needed only for supervised-baseline preprocessing or retraining:
 
 ```text
 data/BPI_Challenge_2019.xes
@@ -151,7 +196,7 @@ See [DATA_LICENSE.md](DATA_LICENSE.md) for dataset attribution and derivative-ar
 
 ### Tax LSTM
 
-Install the additional dependencies and download the BPI Challenge 2019 XES file:
+The reference script follows the thesis setup with a chronological 2:1:1 train/validation/test split. Full training requires the original XES file and can be computationally expensive.
 
 ```bash
 pip install -r requirements-baselines.txt
@@ -163,33 +208,36 @@ python src/baselines/tax_lstm_torch.py \
 
 ### SuTraN
 
-SuTraN requires its official repository and trained artifacts. Set `SUTRAN_DIR` to the cloned repository before running:
+SuTraN requires its [official repository](https://github.com/BrechtWts/SuffixTransformerNetwork) and the training artifacts produced by that repository.
 
 ```bash
-export SUTRAN_DIR=/path/to/SuffixTransformerNetwork
-python src/baselines/sutran_qa_eval.py
+python src/baselines/sutran_qa_eval.py \
+  --sutran-dir /path/to/SuffixTransformerNetwork
 ```
 
-These scripts are included as experiment references; the archived baseline predictions in `results/` are sufficient to inspect and recompute the reported comparison.
+These scripts are included as experiment references. The archived predictions in `results/raw/` are sufficient to inspect and recompute the reported comparison without retraining either baseline.
 
 ## Repository structure
 
 ```text
-assets/                 framework figure
+assets/                 original thesis framework figure
 data/                   evaluation instances and transition tables
 models/                 archived Tax LSTM checkpoint and metadata
-results/                archived predictions and rerun outputs
-src/experiment/         TPGLR and LLM-only generation
-src/evaluate/           shared evaluation metrics
-src/baselines/          Tax LSTM and SuTraN experiment scripts
+results/raw/             original per-method prediction archives
+results/                 human-readable predictions and recomputed metrics
+scripts/                 repository integrity self-check
+src/experiment/          TPGLR and LLM-only iterative generation
+src/evaluate/            shared evaluation and export utilities
+src/baselines/           Tax LSTM and SuTraN reference scripts
 ```
 
 ## Reproduction notes
 
-- The released generation demo uses the community assignments precomputed during the study. The thesis method selected communities using prefix-based fitness and the business-context query.
-- LLM outputs can vary across API versions even with temperature set to zero.
-- The archived LLM-only run contains one transient API failure. Therefore, recomputing metrics from the included archive yields DL similarity `0.661`, whereas the completed run reported in the thesis yielded `0.663`.
-- All methods are evaluated with the same multiset F1 and length-normalized Damerau-Levenshtein similarity implementation.
+- Thesis tables report the completed 180-instance run.
+- The included LLM-only archive contains one transient API failure (`qa_id=10`), so it has 179 valid predictions. Recomputing the included archive yields overall DL similarity **0.661** and Vendor creates debit memo DL similarity **0.717**, rather than the thesis values **0.663** and **0.733**.
+- Raw pickle files preserve the original run records. Legacy score fields inside the raw LLM archives are ignored; all displayed archive metrics are recomputed from the stored answer and prediction sequences by `src/evaluate/compute_metrics.py`.
+- The shared evaluator uses multiset F1 and length-normalized optimal-string-alignment Damerau-Levenshtein similarity with adjacent transpositions.
+- API reruns are not expected to be byte-for-byte identical to the archived outputs because hosted model versions and service behavior can change.
 
 ## Citation
 
