@@ -56,6 +56,19 @@ Thesis-reported results on 180 exception-handling instances from the BPI Challen
 
 TPGLR improves over LLM-only by **5.3 percentage points in F1** and **6.3 points in Damerau-Levenshtein similarity**, isolating the contribution of transition-probability candidate filtering beyond the business-context query.
 
+### Category-level performance
+
+Each cell reports **F1 / DL similarity**. TPGLR achieves the highest performance in all six exception-handling categories.
+
+| Event category | SuTraN | Tax LSTM | LLM-only | TPGLR |
+| --- | ---: | ---: | ---: | ---: |
+| Cancel invoice receipt | 0.528 / 0.391 | 0.669 / 0.606 | 0.717 / 0.553 | **0.762 / 0.628** |
+| Change delivery indicator | 0.461 / 0.368 | 0.553 / 0.461 | 0.661 / 0.530 | **0.761 / 0.604** |
+| Change price | 0.604 / 0.425 | 0.699 / 0.551 | 0.752 / 0.637 | **0.838 / 0.739** |
+| Change quantity | 0.497 / 0.384 | 0.617 / 0.484 | 0.776 / 0.638 | **0.802 / 0.676** |
+| Remove payment block | 0.541 / 0.421 | 0.696 / 0.590 | 0.906 / 0.817 | **0.948 / 0.873** |
+| Vendor creates debit memo | 0.598 / 0.465 | 0.545 / 0.330 | 0.837 / 0.733 | **0.914 / 0.832** |
+
 ### Exact sequence quality
 
 | Method | Perfect match | Perfect recall |
