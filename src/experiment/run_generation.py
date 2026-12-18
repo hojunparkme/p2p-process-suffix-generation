@@ -23,21 +23,26 @@ Run the controlled LLM-only ablation::
 from __future__ import annotations
 
 import argparse
+import sys
 import os
 import pickle
 import re
-from collections import Counter, defaultdict
+from collections import Counter
 from pathlib import Path
 from typing import Sequence
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "src"))
+
+from tpglr_core.candidates import (DEFAULT_END_PROBABILITY, group_transitions, filter_seen_candidates, candidate_list_for_step)
+from tpglr_core.metrics import damerau_levenshtein_distance, f1_multiset
 DEFAULT_QA_PATH = REPO_ROOT / "data" / "qa_dataset_final.pkl"
 DEFAULT_TRANSITION_DIR = REPO_ROOT / "data" / "transitions"
 DEFAULT_RESULTS_DIR = REPO_ROOT / "results"
 DEFAULT_CHECKPOINT_DIR = DEFAULT_RESULTS_DIR / "checkpoints"
 DEFAULT_MODEL = "claude-sonnet-4-6"
-DEFAULT_END_PROBABILITY = 0.01
 NUM_COMMUNITIES = 6
 
 SYSTEM_PROMPT = """You are an expert in SAP Purchase-to-Pay (P2P) procurement processes.
@@ -132,26 +137,6 @@ def load_transition_tables(directory: Path) -> dict[int, dict]:
             raise KeyError(f"Missing P_b_given_a_c in {path}")
         tables[community_id] = payload["P_b_given_a_c"]
     return tables
-
-
-def group_transitions(
-    probability_table: dict,
-    decision_activities: set[str],
-) -> dict[str, list[tuple[str, float]]]:
-    """Group P(b|a,c) by source while surfacing only the 25 decision activities.
-
-    Transition probabilities were estimated from the full 42-activity log. At
-    inference, candidate targets are restricted to the 25 human-initiated P2P
-    activities used in the experiment, as described in the thesis.
-    """
-    grouped: defaultdict[str, list[tuple[str, float]]] = defaultdict(list)
-    for (source, target), probability in probability_table.items():
-        if target not in decision_activities and target != "<END>":
-            continue
-        grouped[source].append((target, float(probability)))
-    for source in grouped:
-        grouped[source].sort(key=lambda item: item[1], reverse=True)
-    return dict(grouped)
 
 
 def parse_final_event(text: str, candidates: Sequence[str]) -> str | None:
@@ -250,17 +235,6 @@ def build_prompt(
     )
 
 
-def filter_seen_candidates(
-    candidates: Sequence[tuple[str, float]], generated: Sequence[str]
-) -> list[tuple[str, float]]:
-    seen = set(generated)
-    return [
-        (name, probability)
-        for name, probability in candidates
-        if name == "<END>" or name not in seen
-    ]
-
-
 def select_next_event(
     selector: ClaudeSelector,
     query: str,
@@ -301,27 +275,6 @@ def select_next_event(
         status = "fallback"
 
     return selected, status, raw, presented
-
-
-def candidate_list_for_step(
-    method: str,
-    current: str,
-    grouped_transitions: dict[str, list[tuple[str, float]]],
-    activity_universe: Sequence[str],
-    top_k: int,
-) -> list[tuple[str, float]]:
-    if method == "llm-only":
-        return [(activity, 1.0) for activity in activity_universe] + [("<END>", 1.0)]
-
-    transitions = [
-        (name, probability)
-        for name, probability in grouped_transitions.get(current, [])
-        if probability > 0.0
-    ]
-    candidates = transitions[:top_k]
-    if not any(name == "<END>" for name, _ in candidates):
-        candidates.append(("<END>", DEFAULT_END_PROBABILITY))
-    return candidates
 
 
 def generate_suffix(
@@ -370,35 +323,6 @@ def generate_suffix(
     return generated, trace
 
 
-def damerau_levenshtein_distance(left: Sequence[str], right: Sequence[str]) -> int:
-    """Optimal-string-alignment distance with adjacent transpositions."""
-    rows, columns = len(left), len(right)
-    matrix = [[0] * (columns + 1) for _ in range(rows + 1)]
-    for row in range(rows + 1):
-        matrix[row][0] = row
-    for column in range(columns + 1):
-        matrix[0][column] = column
-
-    for row in range(1, rows + 1):
-        for column in range(1, columns + 1):
-            cost = 0 if left[row - 1] == right[column - 1] else 1
-            matrix[row][column] = min(
-                matrix[row - 1][column] + 1,
-                matrix[row][column - 1] + 1,
-                matrix[row - 1][column - 1] + cost,
-            )
-            if (
-                row > 1
-                and column > 1
-                and left[row - 1] == right[column - 2]
-                and left[row - 2] == right[column - 1]
-            ):
-                matrix[row][column] = min(
-                    matrix[row][column], matrix[row - 2][column - 2] + 1
-                )
-    return matrix[rows][columns]
-
-
 def score_prediction(prediction: Sequence[str], answer: Sequence[str]) -> dict[str, float | int]:
     edit_distance = damerau_levenshtein_distance(prediction, answer)
     denominator = max(len(prediction), len(answer))
@@ -409,7 +333,7 @@ def score_prediction(prediction: Sequence[str], answer: Sequence[str]) -> dict[s
     overlap = sum((prediction_counts & answer_counts).values())
     precision = overlap / len(prediction) if prediction else 0.0
     recall = overlap / len(answer) if answer else 0.0
-    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    f1 = f1_multiset(prediction, answer)
     return {
         "similarity": dl_similarity,
         "edit_dist": edit_distance,

@@ -18,3 +18,9 @@ checkpoint_*.pkl
 # OS
 .DS_Store
 Thumbs.db
+
+# Local development
+.pytest_cache/
+.venv/
+venv/
+results/checkpoints/

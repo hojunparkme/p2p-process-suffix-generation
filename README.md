@@ -8,22 +8,163 @@
 [![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![Dataset](https://img.shields.io/badge/dataset-BPI%20Challenge%202019-green.svg)](https://doi.org/10.4121/uuid:d06aff4b-79f0-45e6-8ec8-e19730c248f1)
 
----
+## At a glance
+
+Predict the remaining business activities when an event history alone does not explain the current purchase-to-pay exception. TPGLR combines a natural-language business query with transition-probability guidance, without task-specific LLM training.
+
+| Evaluation | Result |
+| --- | --- |
+| 180 cases, 6 exception categories | F1 **0.839**, DL similarity **0.726** |
+| Exact sequence match | **41.7%** (LLM-only: 28.9%) |
+| Controlled candidate-filtering ablation | F1 **+0.053**, DL similarity **+0.063** |
+
+**What I implemented:** candidate filtering from community transition tables; iterative LLM activity selection with termination, response repair and fallback; a shared evaluation pipeline and supervised-baseline comparisons. Candidate and metric functions are separated from the runner and covered by CPU unit tests.
+
+**Repository scope:** the released code uses community assignments and transition tables precomputed during the study. The upstream case-embedding, Leiden construction and query-aware community-assignment code are not included. The reported results are from the thesis; the archived LLM-only run has one API failure (see [Reproduction notes](#reproduction-notes)).
+
+[Implementation](#implementation-architecture) · [Results](#key-results) · [Run and verify](#quick-start) · [Code map](#repository-structure)
+
+## Implementation architecture
+
+```mermaid
+flowchart TD
+    A[Evaluation records and precomputed community IDs] --> B[Experiment runner]
+    T[Community transition tables] --> C[Candidate module]
+    B --> C
+    C --> D[LLM selection, parsing, repair and fallback]
+    D --> E{Terminate or step limit?}
+    E -->|No| C
+    E -->|Yes| F[Prediction and trace]
+    F --> M[Shared sequence metrics]
+    R[Archived predictions] --> M
+```
+
+The diagram describes the released inference and evaluation code, not the unreleased upstream community construction. `src/tpglr_core/` isolates candidate construction and shared metrics from the API-facing runner.
+
+## Key results
+
+The tables below report the **completed 180-instance run used in the thesis**.
+
+### Overall performance
+
+| Method | F1 score | DL similarity |
+| --- | ---: | ---: |
+| SuTraN | 0.529 | 0.403 |
+| Tax LSTM | 0.634 | 0.507 |
+| LLM-only | 0.786 | 0.663 |
+| **TPGLR** | **0.839** | **0.726** |
+
+TPGLR improves over LLM-only by **5.3 percentage points in F1** and **6.3 points in DL similarity**, isolating the contribution of transition-probability candidate filtering beyond the business-context query.
+
+<details>
+<summary>Category-level performance (all six exception categories)</summary>
+
+Each cell reports **F1 / DL similarity**. TPGLR achieves the highest performance in all six exception-handling categories.
+
+| Event category | SuTraN | Tax LSTM | LLM-only | TPGLR |
+| --- | ---: | ---: | ---: | ---: |
+| Cancel Invoice Receipt | 0.528 / 0.391 | 0.669 / 0.606 | 0.717 / 0.553 | **0.762 / 0.628** |
+| Change Delivery Indicator | 0.461 / 0.368 | 0.553 / 0.461 | 0.661 / 0.530 | **0.761 / 0.604** |
+| Change Price | 0.604 / 0.425 | 0.699 / 0.551 | 0.752 / 0.637 | **0.838 / 0.739** |
+| Change Quantity | 0.497 / 0.384 | 0.617 / 0.484 | 0.776 / 0.638 | **0.802 / 0.676** |
+| Remove Payment Block | 0.541 / 0.421 | 0.696 / 0.590 | 0.906 / 0.817 | **0.948 / 0.873** |
+| Vendor creates debit memo | 0.598 / 0.465 | 0.545 / 0.330 | 0.837 / 0.733 | **0.914 / 0.832** |
+
+Change Delivery Indicator shows the largest F1 gain over LLM-only (**+0.100**), while Change Price shows the largest DL-similarity gain (**+0.102**). These results show that candidate filtering contributes across different exception patterns rather than only one category.
+
+</details>
+
+### Exact sequence quality
+
+**Perfect match** requires the predicted suffix to equal the ground truth in both activity content and order. **Perfect recall** requires every ground-truth activity occurrence to appear in the prediction, regardless of extra activities or ordering.
+
+| Method | Perfect match | Perfect recall |
+| --- | ---: | ---: |
+| SuTraN | 11 / 180 (6.1%) | 35 / 180 (19.4%) |
+| Tax LSTM | 30 / 180 (16.7%) | 52 / 180 (28.9%) |
+| LLM-only | 52 / 180 (28.9%) | 113 / 180 (62.8%) |
+| **TPGLR** | **75 / 180 (41.7%)** | **118 / 180 (65.6%)** |
+
+The dominant remaining error is over-generation near termination. Many non-exact predictions contain the required activities in the correct order but append unnecessary closing activities.
+
+## Quick start
+
+From a clone of this repository, with Python 3.10 or later. No model weights or API key are needed for these checks. Use `-B` to avoid creating bytecode during validation.
+
+### 1. Verify the repository
+
+No external package or API key is required.
+
+```bash
+python -B scripts/self_check.py
+```
+
+The check validates the original framework figure, data counts, category distribution, transition probabilities, candidate filtering, archived result counts, recomputed metrics, local README links, source paths, and Python syntax.
+
+### 2. Recompute metrics from the archived predictions
+
+```bash
+python -B src/evaluate/compute_metrics.py
+```
+
+To regenerate the machine-readable summary and the 720-row prediction table:
+
+```bash
+python -B src/evaluate/compute_metrics.py --json-out results/metrics_from_archive.json
+python -B src/evaluate/export_archived_results.py
+```
+
+### 3. Inspect TPGLR candidates without an API call
+
+```bash
+python -B src/experiment/run_generation.py \
+  --method tpglr \
+  --limit 3 \
+  --inspect-candidates
+```
+
+## CPU development checks
+
+From the repository root, in a clean Python environment:
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -B -m pytest -q
+python -B scripts/self_check.py
+```
+
+The unit tests cover isolated behavior without API keys or model weights; the existing self-check verifies archived data and reported metrics. The GitHub Actions workflow is configured to run the CPU checks and build/run the CPU verification image on pushes and pull requests. The workflow itself must pass on GitHub before a remote verification claim can be made.
+
+### Container verification
+
+```bash
+docker build -t tpglr-check .
+docker run --rm tpglr-check
+```
+
+This Dockerfile targets CPU-side verification only. It does not package GPU generation, model serving, or external API credentials. Container execution requires Docker; the image is not a production inference service. The Dockerfile is provided for verification; a successful build/run must be confirmed in a Docker-enabled environment.
+
+## Repository structure
+
+```text
+assets/                 original thesis framework figure
+data/                   evaluation instances and transition tables
+models/                 archived Tax LSTM checkpoint and metadata
+results/raw/             original per-method prediction archives
+results/                 human-readable predictions and recomputed metrics
+scripts/                 repository integrity self-check
+src/tpglr_core/          shared candidate and metric modules
+src/experiment/          TPGLR and LLM-only iterative generation
+src/evaluate/            shared evaluation and export utilities
+src/baselines/           Tax LSTM and SuTraN reference scripts
+tests/                   independent CPU unit tests
+Dockerfile               CPU verification image
+.github/workflows/       automated checks and container verification
+```
+
+## Method and study design
 
 ![TPGLR framework](assets/framework.png)
-
-## Overview
-
-Predictive process monitoring commonly generates the remaining activity sequence from an observed prefix. Prefix-only models cannot distinguish cases that share the same recorded history but differ in the underlying business situation.
-
-TPGLR combines two information sources:
-
-1. a **natural-language query** describing the current business issue, and
-2. a **community-specific candidate list** derived from historical transition probabilities.
-
-At each generation step, an LLM selects one next activity from the candidates and repeats until `<END>` is selected. The suffix-generation component requires **no task-specific model training or fine-tuning** and no per-process narrative template.
-
-## Method
 
 ### Offline preparation used in the study
 
@@ -45,9 +186,8 @@ At each generation step, an LLM selects one next activity from the candidates an
 - Ask the LLM to select one next activity
 - Exclude activities already generated in the current suffix and repeat until termination
 
-> **Repository scope:** The study selected a community using prefix-based fitness and the business-context query. This lightweight release reuses the community assignments and transition tables precomputed during the study and focuses on candidate filtering, iterative generation, archived predictions, and evaluation. The upstream case-embedding, Leiden construction, and query-aware community-assignment code are not included.
-
-## Experimental setup
+<details>
+<summary>Experimental setup (data, model and metrics)</summary>
 
 - **Dataset:** BPI Challenge 2019 Purchase-to-Pay event log
 - **Activity scope:** transition probabilities computed from all 42 log activities; generated candidates restricted to 25 human-initiated P2P activities
@@ -60,48 +200,7 @@ At each generation step, an LLM selects one next activity from the candidates an
 - **LLM-only ablation:** same query, prefix, prompt, parsing, and stopping logic, but the full 25-activity decision space replaces the probability-ranked shortlist
 - **Metrics:** multiset F1, length-normalized Damerau-Levenshtein similarity, perfect match, and perfect recall
 
-## Key results
-
-The tables below report the **completed 180-instance run used in the thesis**.
-
-### Overall performance
-
-| Method | F1 score | DL similarity |
-| --- | ---: | ---: |
-| SuTraN | 0.529 | 0.403 |
-| Tax LSTM | 0.634 | 0.507 |
-| LLM-only | 0.786 | 0.663 |
-| **TPGLR** | **0.839** | **0.726** |
-
-TPGLR improves over LLM-only by **5.3 percentage points in F1** and **6.3 points in DL similarity**, isolating the contribution of transition-probability candidate filtering beyond the business-context query.
-
-### Category-level performance
-
-Each cell reports **F1 / DL similarity**. TPGLR achieves the highest performance in all six exception-handling categories.
-
-| Event category | SuTraN | Tax LSTM | LLM-only | TPGLR |
-| --- | ---: | ---: | ---: | ---: |
-| Cancel Invoice Receipt | 0.528 / 0.391 | 0.669 / 0.606 | 0.717 / 0.553 | **0.762 / 0.628** |
-| Change Delivery Indicator | 0.461 / 0.368 | 0.553 / 0.461 | 0.661 / 0.530 | **0.761 / 0.604** |
-| Change Price | 0.604 / 0.425 | 0.699 / 0.551 | 0.752 / 0.637 | **0.838 / 0.739** |
-| Change Quantity | 0.497 / 0.384 | 0.617 / 0.484 | 0.776 / 0.638 | **0.802 / 0.676** |
-| Remove Payment Block | 0.541 / 0.421 | 0.696 / 0.590 | 0.906 / 0.817 | **0.948 / 0.873** |
-| Vendor creates debit memo | 0.598 / 0.465 | 0.545 / 0.330 | 0.837 / 0.733 | **0.914 / 0.832** |
-
-Change Delivery Indicator shows the largest F1 gain over LLM-only (**+0.100**), while Change Price shows the largest DL-similarity gain (**+0.102**). These results show that candidate filtering contributes across different exception patterns rather than only one category.
-
-### Exact sequence quality
-
-**Perfect match** requires the predicted suffix to equal the ground truth in both activity content and order. **Perfect recall** requires every ground-truth activity occurrence to appear in the prediction, regardless of extra activities or ordering.
-
-| Method | Perfect match | Perfect recall |
-| --- | ---: | ---: |
-| SuTraN | 11 / 180 (6.1%) | 35 / 180 (19.4%) |
-| Tax LSTM | 30 / 180 (16.7%) | 52 / 180 (28.9%) |
-| LLM-only | 52 / 180 (28.9%) | 113 / 180 (62.8%) |
-| **TPGLR** | **75 / 180 (41.7%)** | **118 / 180 (65.6%)** |
-
-The dominant remaining error is over-generation near termination. Many non-exact predictions contain the required activities in the correct order but append unnecessary closing activities.
+</details>
 
 ## Scope and limitations
 
@@ -120,41 +219,7 @@ The dominant remaining error is over-generation near termination. Many non-exact
 - Re-implemented Tax LSTM in PyTorch and adapted the official SuTraN implementation for the shared evaluation set
 - Implemented the shared evaluation pipeline and analyzed overall, category-level, exact-match, and termination errors
 
-## Quick start
-
-### 1. Verify the repository
-
-No external package or API key is required.
-
-```bash
-python scripts/self_check.py
-```
-
-The check validates the original framework figure, data counts, category distribution, transition probabilities, candidate filtering, archived result counts, recomputed metrics, local README links, source paths, and Python syntax.
-
-### 2. Recompute metrics from the archived predictions
-
-```bash
-python src/evaluate/compute_metrics.py
-```
-
-To regenerate the machine-readable summary and the 720-row prediction table:
-
-```bash
-python src/evaluate/compute_metrics.py --json-out results/metrics_from_archive.json
-python src/evaluate/export_archived_results.py
-```
-
-### 3. Inspect TPGLR candidates without an API call
-
-```bash
-python src/experiment/run_generation.py \
-  --method tpglr \
-  --limit 3 \
-  --inspect-candidates
-```
-
-### 4. Run a small LLM demonstration
+## API demonstration
 
 Install the API dependencies:
 
@@ -192,7 +257,8 @@ data/BPI_Challenge_2019.xes
 
 See [DATA_LICENSE.md](DATA_LICENSE.md) for dataset attribution and derivative-artifact notes.
 
-## Optional baseline reruns
+<details>
+<summary>Optional baseline reruns</summary>
 
 ### Tax LSTM
 
@@ -217,19 +283,7 @@ python src/baselines/sutran_qa_eval.py \
 
 These scripts are included as experiment references. The archived predictions in `results/raw/` are sufficient to inspect and recompute the reported comparison without retraining either baseline.
 
-## Repository structure
-
-```text
-assets/                 original thesis framework figure
-data/                   evaluation instances and transition tables
-models/                 archived Tax LSTM checkpoint and metadata
-results/raw/             original per-method prediction archives
-results/                 human-readable predictions and recomputed metrics
-scripts/                 repository integrity self-check
-src/experiment/          TPGLR and LLM-only iterative generation
-src/evaluate/            shared evaluation and export utilities
-src/baselines/           Tax LSTM and SuTraN reference scripts
-```
+</details>
 
 ## Reproduction notes
 

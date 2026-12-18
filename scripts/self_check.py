@@ -15,6 +15,7 @@ import importlib.util
 import json
 import pickle
 import re
+import os
 import sys
 import tempfile
 from collections import Counter, defaultdict
@@ -40,6 +41,17 @@ EXPECTED_ARCHIVE_ROUNDED = {
     "LLM-only": (0.786, 0.661, 179),
     "TPGLR": (0.839, 0.726, 180),
 }
+
+
+def project_files(root: Path):
+    """Walk project files only, never installed environments or Git internals."""
+    excluded = {".git", ".venv", "venv", ".pytest_cache", "build", "dist", ".mypy_cache", ".ruff_cache"}
+    for directory, subdirs, names in os.walk(root, followlinks=False):
+        subdirs[:] = [name for name in subdirs if name not in excluded and not name.endswith(".egg-info") and not (Path(directory) / name).is_symlink()]
+        for name in names:
+            path = Path(directory) / name
+            if not path.is_symlink():
+                yield path
 
 
 class CheckFailure(RuntimeError):
@@ -102,7 +114,7 @@ def check_required_files() -> None:
 
     bytecode_artifacts = [
         str(path.relative_to(REPO_ROOT))
-        for path in REPO_ROOT.rglob("*")
+        for path in project_files(REPO_ROOT)
         if path.name == "__pycache__" or path.suffix == ".pyc"
     ]
     require(not bytecode_artifacts, f"Generated Python artifacts present: {bytecode_artifacts}")
@@ -175,6 +187,13 @@ def check_citation_metadata() -> None:
     require(not missing, f"CITATION.cff is missing required metadata: {missing}")
 
 
+def qa_field_matches(key: str, actual: str | None, expected: str) -> bool:
+    """Ignore checkout-dependent line endings only in multiline business queries."""
+    if key == "business_context_query" and actual is not None:
+        return actual.replace("\r\n", "\n") == expected.replace("\r\n", "\n")
+    return actual == expected
+
+
 def check_qa_data() -> list[dict]:
     with (REPO_ROOT / "data" / "qa_dataset_final.pkl").open("rb") as file:
         payload = pickle.load(file)
@@ -231,7 +250,7 @@ def check_qa_data() -> list[dict]:
         mismatches = {
             key: (row.get(key), value)
             for key, value in expected.items()
-            if row.get(key) != value
+            if not qa_field_matches(key, row.get(key), value)
         }
         require(
             not mismatches,
@@ -491,14 +510,14 @@ def check_results() -> None:
 
 
 def check_source_hygiene() -> None:
-    text_extensions = {".py", ".md", ".txt", ".cff", ".json", ".csv"}
+    text_extensions = {".py", ".md", ".txt", ".cff", ".json", ".csv", ".yml", ".yaml", ".toml"}
     forbidden_patterns = {
         "personal workspace path": re.compile(r"/workspace/|/home/hojun|[A-Za-z]:\\\\Users\\\\"),
         "Anthropic secret": re.compile(r"sk-ant-[A-Za-z0-9_-]+"),
         "legacy final2 name": re.compile(r"final2", re.IGNORECASE),
     }
     findings = []
-    for path in REPO_ROOT.rglob("*"):
+    for path in project_files(REPO_ROOT):
         if path.resolve() == Path(__file__).resolve():
             continue
         if not path.is_file() or path.suffix.lower() not in text_extensions:
