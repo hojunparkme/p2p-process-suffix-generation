@@ -93,9 +93,10 @@ From a clone of this repository, with Python 3.10 or later. No model weights or 
 
 ### 1. Verify the repository
 
-No external package or API key is required.
+Install the CPU verification dependencies first. No API key or model weights are required.
 
 ```bash
+python -m pip install -r requirements-dev.txt
 python -B scripts/self_check.py
 ```
 
@@ -133,7 +134,7 @@ python -B -m pytest -q
 python -B scripts/self_check.py
 ```
 
-The unit tests cover isolated behavior without API keys or model weights; the existing self-check verifies archived data and reported metrics. The GitHub Actions workflow is configured to run the CPU checks and build/run the CPU verification image on pushes and pull requests. The workflow itself must pass on GitHub before a remote verification claim can be made.
+The unit tests cover isolated behavior without API keys or model weights; the existing self-check verifies archived data and reported metrics. The GitHub Actions workflow is configured to run the CPU checks and build/run the CPU verification image on pushes and pull requests. Both CPU and container checks have passed on GitHub Actions.
 
 ### Container verification
 
@@ -142,7 +143,7 @@ docker build -t tpglr-check .
 docker run --rm tpglr-check
 ```
 
-This Dockerfile targets CPU-side verification only. It does not package GPU generation, model serving, or external API credentials. Container execution requires Docker; the image is not a production inference service. The Dockerfile is provided for verification; a successful build/run must be confirmed in a Docker-enabled environment.
+This Dockerfile targets CPU-side verification only. It does not package GPU generation, model serving, or external API credentials. Container execution requires Docker; the image is not a production inference service. The verification image has been successfully built and tested locally and through GitHub Actions.
 
 ## Repository structure
 
