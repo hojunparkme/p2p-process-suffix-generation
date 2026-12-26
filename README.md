@@ -1,5 +1,7 @@
 # TPGLR: Transition Probability-Guided LLM Reasoning
 
+[서비스 구현과 Docker 데모](https://github.com/hojunparkme/tpglr-service) · 단계별 추천, 장애 복구, 응답시간 및 부하 검증
+
 **Zero-shot process suffix generation using business-context queries and community-specific transition probabilities.**
 
 **Ho Jun Park** · Industrial and Information Systems Engineering, Soongsil University
